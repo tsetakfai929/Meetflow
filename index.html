@@ -66,7 +66,7 @@
       </button>
       <button id="settingsBtn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition" title="AI 模型設定">
         <i data-lucide="settings" class="w-3.5 h-3.5 text-slate-500"></i>
-        <span id="aiModeBadge" class="hidden md:inline">本地智能模式</span>
+        <span id="aiModeBadge" class="hidden md:inline">未設定 API Key</span>
       </button>
     </div>
   </header>
@@ -106,12 +106,25 @@
     </aside>
 
     <main class="flex-1 overflow-y-auto bg-[#f4f9fc] p-4 sm:p-6">
-      <section id="studioView" class="max-w-4xl mx-auto space-y-5">
+      <section id="studioView" class="max-w-4xl mx-auto space-y-4">
+
+        <!-- Prominent API Key Warning Banner (Shown when API Key is missing) -->
+        <div id="apiKeyWarningBanner" class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+          <div class="flex items-start gap-2.5">
+            <i data-lucide="key-round" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+            <div class="text-xs text-amber-900 leading-relaxed">
+              <p class="font-bold">未設定 Gemini API Key — 目前只能分析文字，未能直接聽取錄音</p>
+              <p class="text-[11px] text-amber-800 mt-0.5">要讓 AI 直接聽廣東話錄音並分辨講過乜嘢，請先喺 Google AI Studio 攞一個免費 API Key 並貼入設定。</p>
+            </div>
+          </div>
+          <button id="openSettingsFromBannerBtn" class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0 transition">立即填入 API Key</button>
+        </div>
+
         <div class="bg-white rounded-2xl border border-sky-100 p-5 sm:p-6 shadow-xs">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
               <h2 class="text-lg font-bold text-slate-900">會議錄音與 AI 智能分析</h2>
-              <p class="text-xs text-slate-500 mt-0.5">支援雙人對話及多人會議識別，自動區分發言人、提煉問題與實質建議，並可同步到雲端。</p>
+              <p class="text-xs text-slate-500 mt-0.5">已啟用降噪收音與多聲線識別，自動區分發言人、提煉問題與實質建議。</p>
             </div>
             <div class="flex flex-wrap gap-1.5 shrink-0">
               <button id="loadDemo2Btn" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-medium transition">
@@ -120,23 +133,31 @@
               </button>
               <button id="loadDemoMultiBtn" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-medium transition">
                 <i data-lucide="users" class="w-3.5 h-3.5"></i>
-                <span>多人會議示範 (4人)</span>
+                <span>多人示範 (4人)</span>
               </button>
             </div>
           </div>
 
+          <!-- Recorder Box -->
           <div class="soft-recorder-bg rounded-2xl p-4 sm:p-5 border border-sky-200/80 shadow-inner">
             <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
               <div class="flex items-center gap-4 w-full sm:w-auto">
                 <button id="recordBtn" class="w-14 h-14 rounded-full bg-rose-500 hover:bg-rose-600 flex items-center justify-center text-white shadow-md transition shrink-0 focus:outline-none">
                   <i id="recordIcon" data-lucide="mic" class="w-6 h-6"></i>
                 </button>
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-2">
                     <span id="recordStatusText" class="text-sm font-bold text-slate-800">準備就緒，撳掣開始錄音</span>
                     <span id="recordTimer" class="font-mono text-xs font-semibold bg-white border border-sky-200 px-2 py-0.5 rounded-md text-sky-700">00:00</span>
                   </div>
-                  <p class="text-xs text-slate-500 mt-1">支援 Chrome / iOS Safari 麥克風錄音，亦可以直接上載音檔分析。</p>
+                  <!-- Live Mic Volume Meter -->
+                  <div class="mt-1.5 flex items-center gap-2">
+                    <span class="text-[10px] text-slate-500 shrink-0">收音音量:</span>
+                    <div class="flex-1 max-w-[160px] h-2 bg-slate-200/80 rounded-full overflow-hidden">
+                      <div id="micLevelBar" class="h-full w-0 bg-gradient-to-r from-teal-400 via-sky-500 to-rose-500 transition-all duration-75"></div>
+                    </div>
+                    <span id="micLevelHint" class="text-[10px] text-slate-400">待命</span>
+                  </div>
                 </div>
               </div>
 
@@ -173,6 +194,7 @@
             </div>
           </div>
 
+          <!-- Multi-Speaker Recognition Mode Selector -->
           <div class="mt-5 p-4 rounded-xl bg-sky-50/50 border border-sky-100 space-y-3">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div class="flex items-center gap-2">
@@ -229,10 +251,20 @@
 
           <div class="mt-4">
             <div class="flex items-center justify-between mb-1">
-              <label class="text-xs font-medium text-slate-700">即時語音草稿 / 對話內容 (可留空直接用 AI 分析音檔，或貼上對話文字)</label>
-              <span id="liveSpeechBadge" class="text-[11px] text-slate-400">Chrome 即時字幕待命中</span>
+              <label class="text-xs font-medium text-slate-700">補充背景關鍵字 / 對話草稿 (可填專有名詞如 ClinCheck、病人編號幫助 AI 聽得更準)</label>
+              <span id="liveSpeechBadge" class="text-[11px] text-slate-400">即時字幕待命中</span>
             </div>
-            <textarea id="inputRawText" rows="4" placeholder="錄音時若瀏覽器支援會自動顯示草稿；你亦可以直接貼上雙人或多人對話，AI 會自動分開發言人、統計發言比例、搵出核心問題同實質建議..." class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-400 leading-relaxed"></textarea>
+            <textarea id="inputRawText" rows="3" placeholder="有錄音時呢度可以留空，或者寫低幾個會議常出現嘅專有名詞（例如：Invisalign, ClinCheck, IPR），AI 聽音檔時會分辨得準好多！" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-400 leading-relaxed"></textarea>
+          </div>
+
+          <!-- Visible AI Error / Diagnostic Box (Never hides why AI failed!) -->
+          <div id="analyzeErrorBox" class="hidden mt-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1.5">
+            <div class="flex items-center gap-1.5 font-bold text-rose-800">
+              <i data-lucide="alert-octagon" class="w-4 h-4 text-rose-600"></i>
+              <span>AI 分析未能完成（你嘅錄音已保留，請檢查以下原因）：</span>
+            </div>
+            <p id="analyzeErrorDetail" class="text-[11px] leading-relaxed font-mono bg-white/70 p-2 rounded-lg border border-rose-100"></p>
+            <p class="text-[11px] text-rose-700">提示：請按右上角「設定」按「測試連線」，確認 Gemini API Key 有效同埋未超過免費限額。</p>
           </div>
 
           <div class="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-100">
@@ -244,16 +276,18 @@
           </div>
         </div>
 
+        <!-- Tip Card -->
         <div class="bg-white border border-sky-100 rounded-2xl p-4 flex items-start gap-3 shadow-2xs">
-          <i data-lucide="cloud-upload" class="w-4 h-4 text-teal-600 shrink-0 mt-0.5"></i>
+          <i data-lucide="sparkles" class="w-4 h-4 text-teal-600 shrink-0 mt-0.5"></i>
           <div class="text-xs text-slate-600 space-y-1 leading-relaxed">
-            <p class="font-bold text-slate-800">跨裝置雲端同步 + 多人語音識別</p>
-            <p>1. 撳右上角「<strong>雲端同步</strong>」連結免費 GitHub 私人 Gist，即可自動同步所有會議紀錄與項目；喺另一部手機或電腦貼上「跨裝置配對碼」就會即時見到全部資料。</p>
-            <p>2. 撳右上角「<strong>設定</strong>」填入 Gemini API Key（預設最新 <strong>Gemini 4 Hydrogen</strong>），開啟「<strong>多人識別模式</strong>」即可精準區分 3–6+ 位發言人講過嘅內容。</p>
+            <p class="font-bold text-slate-800">點樣大幅提升廣東話同多人語音分辨度？</p>
+            <p>1. <strong>一定要入 Gemini API Key</strong>：設定後系統會用最新 <strong>Gemini 4 Hydrogen / 3.8 Flash</strong> 直接聽原始音訊，廣東話口語同中英夾雜準確率遠高於瀏覽器內置字幕。</p>
+            <p>2. <strong>填寫角色提示 + 專有名詞</strong>：開多人會議前喺「參與者稱呼」寫低人名或職位，並喺草稿欄寫低專業名詞（例如牙科英文術語），AI 分辨力會即時提升一截！</p>
           </div>
         </div>
       </section>
 
+      <!-- VIEW 2: Clean Meeting Record Detail View -->
       <section id="detailView" class="hidden max-w-4xl mx-auto space-y-4">
         <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-xs">
           <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -371,6 +405,7 @@
         </div>
       </section>
 
+      <!-- VIEW 3: Packaged Project Overview -->
       <section id="projectView" class="hidden max-w-4xl mx-auto space-y-4">
         <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-xs">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -398,6 +433,7 @@
     </main>
   </div>
 
+  <!-- Cloud Sync & Backup Modal -->
   <div id="cloudModal" class="fixed inset-0 bg-slate-900/40 z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
@@ -481,6 +517,7 @@
     </div>
   </div>
 
+  <!-- Settings Modal -->
   <div id="settingsModal" class="fixed inset-0 bg-slate-900/40 z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between">
@@ -490,13 +527,14 @@
         </button>
       </div>
       <div class="space-y-3 text-xs text-slate-600">
-        <p>輸入你嘅 <strong>Google Gemini API Key</strong> 後，App 可以將錄音直接傳送至最新 <strong>Gemini 4 / 3.8</strong> 模型，精準分辨雙人或多人發言、轉寫廣東話/英文對話並提煉實質建議。</p>
+        <p>輸入你嘅 <strong>Google Gemini API Key</strong> 後，App 會將錄音直接傳送至最新 Gemini 模型做廣東話語音轉寫同多人區分；如果主模型暫時未開通，系統會自動切換至後備模型。</p>
         <div>
           <label class="block font-semibold text-slate-700 mb-1">AI 模型版本 (Gemini Model)</label>
           <select id="modelSelect" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400 text-xs">
             <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (最新主力 · 免費/付費均適用)</option>
             <option value="gemini-3.8-flash">Gemini 3.8 Flash (高速精準 · 免費/付費均適用)</option>
             <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (極速輕量)</option>
+            <option value="gemini-2.5-flash">Gemini 2.5 Flash (經典相容模式)</option>
           </select>
         </div>
         <div>
@@ -504,7 +542,6 @@
           <input id="apiKeyInput" type="password" placeholder="AIzaSy..." class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-400 font-mono text-xs" />
         </div>
         <div id="apiTestResult" class="hidden p-2.5 rounded-xl text-[11px] leading-relaxed"></div>
-        <p class="text-[11px] text-slate-400">如果留空，App 會使用內置「本地智能分析模式」，依然支援雙人與多人文字分析、分類、打包與雲端同步。</p>
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
         <button id="testApiBtn" class="px-3 py-1.5 rounded-xl border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs font-medium">測試連線</button>
@@ -516,6 +553,7 @@
     </div>
   </div>
 
+  <!-- Create Project Modal -->
   <div id="projectModal" class="fixed inset-0 bg-slate-900/40 z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between">
@@ -541,6 +579,7 @@
     </div>
   </div>
 
+  <!-- Confirm Delete Modal -->
   <div id="confirmModal" class="fixed inset-0 bg-slate-900/40 z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
       <h3 id="confirmModalTitle" class="text-sm font-bold text-slate-900">確認刪除？</h3>
@@ -552,6 +591,7 @@
     </div>
   </div>
 
+  <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg transition-all">
     <i data-lucide="check-circle" class="w-4 h-4 text-teal-400"></i>
     <span id="toastMsg">已完成</span>
@@ -564,6 +604,7 @@
     const CLOUD_STORAGE_KEY = 'meetflow_cloud_config_v1';
     const DEFAULT_MODEL = 'gemini-4-hydrogen';
     const GIST_FILENAME = 'meetflow_cloud_sync.json';
+    const FALLBACK_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
 
     const SPEAKER_PALETTE = [
       'bg-sky-100 text-sky-800 border-sky-200',
@@ -739,9 +780,7 @@
     }
 
     function saveCloudConfig() {
-      try {
-        localStorage.setItem(CLOUD_STORAGE_KEY, JSON.stringify(appState.cloud));
-      } catch (e) {}
+      try { localStorage.setItem(CLOUD_STORAGE_KEY, JSON.stringify(appState.cloud)); } catch (e) {}
       updateCloudStatusUI();
     }
 
@@ -753,9 +792,7 @@
       }
       if (!skipAutoCloud && appState.cloud.autoSync && appState.cloud.token && appState.cloud.gistId) {
         clearTimeout(autoSyncTimer);
-        autoSyncTimer = setTimeout(() => {
-          pushToCloud(true);
-        }, 1200);
+        autoSyncTimer = setTimeout(() => { pushToCloud(true); }, 1200);
       }
     }
 
@@ -763,14 +800,12 @@
       const badge = document.getElementById('cloudStatusBadge');
       const icon = document.getElementById('cloudStatusIcon');
       if (!badge || !icon) return;
-
       if (stateLabel) {
         badge.textContent = stateLabel;
         icon.setAttribute('data-lucide', isError ? 'cloud-off' : 'refresh-cw');
         lucide.createIcons();
         return;
       }
-
       if (appState.cloud.token && appState.cloud.gistId) {
         badge.textContent = appState.cloud.autoSync ? '雲端自動同步' : '已連結雲端';
         icon.setAttribute('data-lucide', 'cloud-check');
@@ -801,15 +836,13 @@
         ...(Array.isArray(localData.deletedIds) ? localData.deletedIds : []),
         ...(Array.isArray(remoteData.deletedIds) ? remoteData.deletedIds : [])
       ]);
-
       const mergeById = (localArr, remoteArr) => {
         const map = new Map();
         [...(remoteArr || []), ...(localArr || [])].forEach(item => {
           if (!item || !item.id || deletedSet.has(item.id)) return;
           const existing = map.get(item.id);
-          if (!existing) {
-            map.set(item.id, item);
-          } else {
+          if (!existing) { map.set(item.id, item); }
+          else {
             const t1 = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
             const t2 = new Date(item.updatedAt || item.createdAt || 0).getTime();
             if (t2 >= t1) map.set(item.id, item);
@@ -821,7 +854,6 @@
           return tb - ta;
         });
       };
-
       return {
         deletedIds: Array.from(deletedSet).slice(-200),
         projects: mergeById(localData.projects, remoteData.projects),
@@ -836,35 +868,23 @@
         if (!silent) setCloudFeedback('請先輸入 GitHub Personal Access Token（需勾選 gist 權限）。', 'error');
         return;
       }
-
       updateCloudStatusUI('上傳中...');
       try {
         const payload = {
           description: 'MeetFlow AI Cloud Sync Data (Private)',
           public: false,
-          files: {
-            [GIST_FILENAME]: {
-              content: JSON.stringify(appState.data, null, 2)
-            }
-          }
+          files: { [GIST_FILENAME]: { content: JSON.stringify(appState.data, null, 2) } }
         };
         const isUpdate = Boolean(gistId);
         const url = isUpdate ? `https://api.github.com/gists/${encodeURIComponent(gistId)}` : 'https://api.github.com/gists';
         const res = await fetch(url, {
           method: isUpdate ? 'PATCH' : 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Accept': 'application/vnd.github+json',
-            'Content-Type': 'application/json'
-          },
+          headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
         if (!res.ok) {
           let errMsg = `HTTP ${res.status}`;
-          try {
-            const j = await res.json();
-            if (j.message) errMsg = j.message;
-          } catch (e) {}
+          try { const j = await res.json(); if (j.message) errMsg = j.message; } catch (e) {}
           throw new Error(errMsg);
         }
         const data = await res.json();
@@ -891,28 +911,19 @@
         if (!silent) setCloudFeedback('請輸入 GitHub Token 及 Gist ID，或直接貼上另一部裝置嘅配對碼。', 'error');
         return;
       }
-
       updateCloudStatusUI('下載中...');
       try {
         const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Accept': 'application/vnd.github+json'
-          }
+          headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github+json' }
         });
         if (!res.ok) {
           let errMsg = `HTTP ${res.status}`;
-          try {
-            const j = await res.json();
-            if (j.message) errMsg = j.message;
-          } catch (e) {}
+          try { const j = await res.json(); if (j.message) errMsg = j.message; } catch (e) {}
           throw new Error(errMsg);
         }
         const gist = await res.json();
         const fileObj = gist?.files?.[GIST_FILENAME];
-        if (!fileObj || !fileObj.content) {
-          throw new Error('雲端 Gist 內搵唔到 MeetFlow 資料檔');
-        }
+        if (!fileObj || !fileObj.content) throw new Error('雲端 Gist 內搵唔到 MeetFlow 資料檔');
         const remoteData = JSON.parse(fileObj.content);
         appState.data = mergeDatasets(appState.data, remoteData);
         appState.cloud.token = token;
@@ -947,7 +958,7 @@
       window._toastTimer = setTimeout(() => {
         toast.classList.add('hidden');
         toast.classList.remove('flex');
-      }, 3400);
+      }, 3600);
     }
 
     function openConfirmModal(title, msg, onConfirm) {
@@ -970,17 +981,22 @@
 
     function updateAiModeBadge() {
       const badge = document.getElementById('aiModeBadge');
+      const banner = document.getElementById('apiKeyWarningBanner');
+      const hasKey = Boolean(appState.apiKey && appState.apiKey.trim().length > 10);
       const modelLabels = {
         'gemini-4-hydrogen': 'Gemini 4 Hydrogen',
         'gemini-3.8-flash': 'Gemini 3.8 Flash',
-        'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite'
+        'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite',
+        'gemini-2.5-flash': 'Gemini 2.5 Flash'
       };
-      if (appState.apiKey && appState.apiKey.trim().length > 10) {
+      if (hasKey) {
         badge.textContent = modelLabels[appState.model] || appState.model;
         badge.className = 'hidden md:inline text-teal-700 font-semibold';
+        if (banner) banner.classList.add('hidden');
       } else {
-        badge.textContent = '本地智能模式';
-        badge.className = 'hidden md:inline text-slate-700';
+        badge.textContent = '未設定 API Key';
+        badge.className = 'hidden md:inline text-amber-700 font-semibold';
+        if (banner) banner.classList.remove('hidden');
       }
     }
 
@@ -1001,15 +1017,10 @@
       renderFilters();
       renderSidebarList();
       renderProjectSelectOptions();
-      if (appState.activeView === 'studio') {
-        showView('studio');
-      } else if (appState.activeView === 'detail' && appState.selectedMeetingId) {
-        renderMeetingDetail(appState.selectedMeetingId);
-      } else if (appState.activeView === 'project' && appState.selectedProjectId) {
-        renderProjectView(appState.selectedProjectId);
-      } else {
-        showView('studio');
-      }
+      if (appState.activeView === 'studio') showView('studio');
+      else if (appState.activeView === 'detail' && appState.selectedMeetingId) renderMeetingDetail(appState.selectedMeetingId);
+      else if (appState.activeView === 'project' && appState.selectedProjectId) renderProjectView(appState.selectedProjectId);
+      else showView('studio');
       lucide.createIcons();
     }
 
@@ -1028,7 +1039,6 @@
         const label = cat === 'ALL' ? '全部' : cat;
         return `<button data-cat="${escapeHtml(cat)}" class="cat-pill shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium transition ${active ? 'bg-sky-600 text-white' : 'bg-sky-50 text-slate-600 hover:bg-sky-100'}">${escapeHtml(label)}</button>`;
       }).join('');
-
       catBar.querySelectorAll('.cat-pill').forEach(btn => {
         btn.addEventListener('click', () => {
           appState.filterCategory = btn.getAttribute('data-cat');
@@ -1333,6 +1343,7 @@
       lucide.createIcons();
     }
 
+    // ==================== AUDIO RECORDING + NOISE SUPPRESSION + LIVE VOLUME ====================
     function formatTimer(sec) {
       const m = String(Math.floor(sec / 60)).padStart(2, '0');
       const s = String(sec % 60).padStart(2, '0');
@@ -1369,6 +1380,8 @@
       const { ctx, w, h } = sizeCanvasHiDPI(canvas);
       const bufferLength = analyser.frequencyBinCount;
       const dataArray = new Uint8Array(bufferLength);
+      const levelBar = document.getElementById('micLevelBar');
+      const levelHint = document.getElementById('micLevelHint');
 
       const renderFrame = () => {
         if (!isRecording) return;
@@ -1380,8 +1393,11 @@
         ctx.beginPath();
         const sliceWidth = w / bufferLength;
         let x = 0;
+        let sumSq = 0;
         for (let i = 0; i < bufferLength; i++) {
           const v = dataArray[i] / 128.0;
+          const diff = v - 1.0;
+          sumSq += diff * diff;
           const y = (v * h) / 2;
           if (i === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
@@ -1389,6 +1405,17 @@
         }
         ctx.lineTo(w, h / 2);
         ctx.stroke();
+
+        // Update Live Mic Volume Meter
+        if (levelBar && levelHint) {
+          const rms = Math.sqrt(sumSq / bufferLength);
+          const pct = isPaused ? 0 : Math.min(100, Math.round(rms * 420));
+          levelBar.style.width = `${pct}%`;
+          if (isPaused) levelHint.textContent = '已暫停';
+          else if (pct < 4) levelHint.textContent = '太細聲 / 請靠近咪';
+          else if (pct > 85) levelHint.textContent = '音量充足';
+          else levelHint.textContent = '收音正常';
+        }
       };
       renderFrame();
     }
@@ -1405,12 +1432,21 @@
     }
 
     async function startRecording() {
+      document.getElementById('analyzeErrorBox').classList.add('hidden');
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         showToast('此瀏覽器或非 HTTPS 網址不支援麥克風錄音，請改用「上載音檔」或 HTTPS 開啟', true);
         return;
       }
       try {
-        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        // Request voice-optimized audio constraints for clearer Cantonese & multi-speaker separation
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1
+          }
+        });
       } catch (err) {
         showToast('無法存取麥克風，請檢查權限或改用「上載音檔 / 示範」', true);
         return;
@@ -1508,6 +1544,8 @@
       }
       stopLiveSpeechRecognition();
 
+      document.getElementById('micLevelBar').style.width = '0%';
+      document.getElementById('micLevelHint').textContent = '已錄製';
       document.getElementById('recordBtn').classList.remove('pulse-ring');
       document.getElementById('recordStatusText').textContent = '錄音完成，請按下方按鈕進行 AI 分析';
       document.getElementById('pauseBtn').classList.add('hidden');
@@ -1521,7 +1559,7 @@
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       const badge = document.getElementById('liveSpeechBadge');
       if (!SpeechRec) {
-        badge.textContent = '此瀏覽器不支援即時字幕，錄音後可用 Gemini AI 直接分析音檔';
+        badge.textContent = '無即時字幕（將直接傳送音檔畀 Gemini 轉寫）';
         return;
       }
       try {
@@ -1537,10 +1575,10 @@
           if (newText) document.getElementById('inputRawText').value += newText;
         };
         recognition.start();
-        badge.textContent = '即時語音轉文字運作中';
+        badge.textContent = '即時語音草稿運作中';
         badge.className = 'text-[11px] text-teal-600 font-medium';
       } catch (e) {
-        badge.textContent = '即時字幕未能啟動';
+        badge.textContent = '即時字幕未能啟動（不影響錄音）';
       }
     }
 
@@ -1549,10 +1587,11 @@
         try { recognition.stop(); } catch (e) {}
         recognition = null;
       }
-      document.getElementById('liveSpeechBadge').textContent = 'Chrome 即時字幕待命中';
+      document.getElementById('liveSpeechBadge').textContent = '即時字幕待命中';
       document.getElementById('liveSpeechBadge').className = 'text-[11px] text-slate-400';
     }
 
+    // ==================== AI ANALYSIS (GEMINI + AUTO FALLBACK + CANTONESE TUNING) ====================
     function blobToBase64(blob) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -1577,7 +1616,10 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts }],
-          generationConfig: { responseMimeType: 'application/json' }
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.2
+          }
         })
       });
       if (!res.ok) {
@@ -1586,13 +1628,13 @@
           const errJson = await res.json();
           if (errJson?.error?.message) detail = errJson.error.message;
         } catch (e) {}
-        const err = new Error(detail);
+        const err = new Error(`[${modelId}] ${detail}`);
         err.status = res.status;
         throw err;
       }
       const data = await res.json();
       const textOut = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      if (!textOut) throw new Error('模型未有返回內容');
+      if (!textOut) throw new Error(`[${modelId}] 模型未有返回文字內容（可能音訊太細聲或無語音）`);
       return extractJsonFromText(textOut);
     }
 
@@ -1602,21 +1644,23 @@
       }
 
       const modeInstruction = mode === 'multi'
-        ? `【多人識別模式已啟用】：請仔細根據音色、語速、語氣與發言角色區分所有不同發言人（預期人數：${expectedSpeakers}）。${speakerHints ? `已知參與者角色/稱呼提示：${speakerHints}（如能辨識請直接填入 speakerNames 對應表）。` : ''} 每個發言人必須使用一致的代號 "Speaker 1", "Speaker 2", "Speaker 3"...。`
-        : `【雙人對話模式】：請區分兩位發言人（"Speaker 1", "Speaker 2"）。`;
+        ? `【多人識別模式】：請仔細聆聽音訊入面唔同人嘅聲線音高、語速、語氣與停頓換人位置，準確區分所有不同發言人（預期人數：${expectedSpeakers}）。${speakerHints ? `已知參與者角色/稱呼提示：${speakerHints}（請將對應發言人填入 speakerNames）。` : ''} 每個發言人必須使用一致嘅代號 "Speaker 1", "Speaker 2", "Speaker 3"...。`
+        : `【雙人對話模式】：請仔細分辨最多兩位不同發言人（"Speaker 1", "Speaker 2"）；如果整段錄音只有 1 個人講嘢，就只標記為 "Speaker 1" 並設 speakerCount 為 1。`;
 
-      const prompt = `你係一個專業嘅廣東話/繁體中文會議紀錄與語音分析助手。${modeInstruction}
-請分析以下會議音訊（及/或文字草稿），並嚴格以純 JSON 格式回覆（唔好加 markdown code block）：
-1. 準確分辨有幾多位唔同發言人並列出 speakerNames 對應表（如未知真實姓名則標記為 "發言人 1"、"發言人 2" 等）。
-2. 生成逐字對話分段 transcript（包含 speaker、time、text）。
-3. 提煉清晰摘要 summary、討論搵到嘅問題 problems、建議解決方案 solutions、以及最主要實質建議跟進事項 actions。
-4. 建議一個簡短標題 suggestedTitle 同 2-3 個標籤 suggestedTags。
+      const prompt = `你係一位精通香港廣東話（Cantonese）同中英夾雜職場/牙科對話嘅專業會議紀錄 AI。${modeInstruction}
+
+請嚴格按照真實音訊內容轉寫及分析，唔好自行虛構無講過嘅內容，並以純 JSON 格式回覆（唔好加 markdown code block）：
+1. 聽清楚香港廣東話口語（如「係咪」、「唔該」、「搞掂」、「覆診」、「牙箍」）以及夾雜嘅英文專有名詞，盡量忠實轉寫成自然廣東話書寫或專業繁體中文。
+2. 準確統計發言人數 speakerCount 並提供 speakerNames 對應表（如未知真實姓名則標記為 "發言人 1"、"發言人 2" 等）。
+3. 生成按時間順序嘅對話分段 transcript（包含 speaker、time、text）。
+4. 提煉清晰摘要 summary、討論搵到嘅問題 problems、建議解決方案 solutions、以及最主要實質建議跟進事項 actions。
+5. 建議一個簡短標題 suggestedTitle 同 2-3 個標籤 suggestedTags。
 
 JSON 格式如下：
 {
   "suggestedTitle": "標題",
-  "speakerCount": 3,
-  "speakerNames": {"Speaker 1": "醫生", "Speaker 2": "姑娘", "Speaker 3": "經理"},
+  "speakerCount": 2,
+  "speakerNames": {"Speaker 1": "發言人 1", "Speaker 2": "發言人 2"},
   "summary": "摘要...",
   "problems": ["問題1", "問題2"],
   "solutions": ["方案1", "方案2"],
@@ -1626,22 +1670,27 @@ JSON 格式如下：
 }`;
 
       const parts = [{ text: prompt }];
-      if (rawText) parts.push({ text: `補充文字草稿：\n${rawText}` });
+      if (rawText) parts.push({ text: `用戶補充嘅背景關鍵字或草稿（請用嚟輔助辨識專有名詞）：\n${rawText}` });
       if (blob) {
         const b64 = await blobToBase64(blob);
         const cleanMime = (mimeType || 'audio/webm').split(';')[0].trim() || 'audio/webm';
         parts.push({ inlineData: { mimeType: cleanMime, data: b64 } });
       }
 
-      const primaryModel = appState.model || DEFAULT_MODEL;
-      try {
-        return await callGeminiEndpoint(primaryModel, parts);
-      } catch (err) {
-        if (primaryModel !== 'gemini-3.8-flash' && (err.status === 404 || /not found|not supported/i.test(err.message))) {
-          return await callGeminiEndpoint('gemini-3.8-flash', parts);
+      const primary = appState.model || DEFAULT_MODEL;
+      const tryList = [primary, ...FALLBACK_MODELS.filter(m => m !== primary)];
+      let lastErr = null;
+      for (const modelId of tryList) {
+        try {
+          return await callGeminiEndpoint(modelId, parts);
+        } catch (err) {
+          lastErr = err;
+          // Only fall back to next model if model is not found / unsupported / 404 / 400 model error
+          const canRetryNext = err.status === 404 || /not found|not supported|deprecated|invalid model/i.test(err.message);
+          if (!canRetryNext) throw err;
         }
-        throw err;
       }
+      throw lastErr || new Error('所有 Gemini 模型均未能完成分析');
     }
 
     function runLocalSmartAnalysis(rawText, mode, expectedSpeakers, speakerHints) {
@@ -1671,18 +1720,11 @@ JSON 格式如下：
         } else {
           const spNum = (autoTurnIdx % targetCount) + 1;
           const key = `Speaker ${spNum}`;
-          if (!speakerNames[key]) {
-            speakerNames[key] = hintList[spNum - 1] || `發言人 ${spNum}`;
-          }
+          if (!speakerNames[key]) speakerNames[key] = hintList[spNum - 1] || `發言人 ${spNum}`;
           transcript.push({ speaker: key, time: formatTimer(i * 14), text: line });
           autoTurnIdx++;
         }
       });
-
-      if (transcript.length === 0) {
-        speakerNames['Speaker 1'] = '發言人 1';
-        transcript.push({ speaker: 'Speaker 1', time: '00:00', text: '（已儲存錄音，建議於右上角「設定」填入 Gemini API Key 以自動轉寫語音內容）' });
-      }
 
       const detectedSpeakers = new Set(transcript.map(t => t.speaker)).size;
       const problems = lines.filter(l => /問題|困難|慢|塞|唔夠|錯|漏|投訴|延誤|困擾|混亂|遺漏/.test(l)).slice(0, 4);
@@ -1706,6 +1748,10 @@ JSON 格式如下：
 
     async function analyzeMeeting() {
       const btn = document.getElementById('analyzeBtn');
+      const errBox = document.getElementById('analyzeErrorBox');
+      const errDetail = document.getElementById('analyzeErrorDetail');
+      errBox.classList.add('hidden');
+
       const titleInput = document.getElementById('inputTitle').value.trim();
       const category = document.getElementById('inputCategory').value;
       const projectId = document.getElementById('inputProject').value;
@@ -1719,21 +1765,37 @@ JSON 格式如下：
         return;
       }
 
+      const hasKey = Boolean(appState.apiKey && appState.apiKey.trim().length > 10);
+
+      // If user recorded audio WITHOUT an API key and WITHOUT transcript text, don't generate a useless dummy note!
+      if (recordedBlob && !hasKey && !rawText) {
+        errDetail.textContent = '你已錄製音檔，但尚未設定 Gemini API Key，瀏覽器無法單靠本地引擎轉寫廣東話語音。';
+        errBox.classList.remove('hidden');
+        showToast('請先設定 Gemini API Key 以分析語音', true);
+        return;
+      }
+
       btn.disabled = true;
-      btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>AI 正在分析發言人與提煉建議...</span>';
+      btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>AI 正在分析語音與分辨發言人...</span>';
       lucide.createIcons();
 
       let result = null;
       try {
-        if (appState.apiKey && appState.apiKey.trim().length > 10) {
+        if (hasKey) {
           result = await callGeminiAnalysis(recordedBlob, recordedMimeType, rawText, mode, expectedSpeakers, speakerHints);
         } else {
-          await new Promise(r => setTimeout(r, 600));
+          await new Promise(r => setTimeout(r, 500));
           result = runLocalSmartAnalysis(rawText, mode, expectedSpeakers, speakerHints);
         }
       } catch (err) {
-        showToast('Gemini API 分析失敗，已切換為本地整理: ' + err.message, true);
-        result = runLocalSmartAnalysis(rawText || '已錄製音訊檔案，請檢查 Gemini API Key 設定。', mode, expectedSpeakers, speakerHints);
+        // Keep recorded audio intact and show clear error diagnostics!
+        errDetail.textContent = err.message || '未知錯誤';
+        errBox.classList.remove('hidden');
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="wand-2" class="w-4 h-4"></i><span>AI 分析發言人並生成會議紀錄</span>';
+        lucide.createIcons();
+        showToast('AI 分析失敗，請查看畫面上嘅錯誤原因', true);
+        return;
       }
 
       const transcript = Array.isArray(result?.transcript) ? result.transcript : [];
@@ -1789,6 +1851,7 @@ JSON 格式如下：
       showToast('已生成會議紀錄並儲存！');
     }
 
+    // ==================== EVENT LISTENERS ====================
     function setupEvents() {
       const sidebar = document.getElementById('sidebar');
       const backdrop = document.getElementById('sidebarBackdrop');
@@ -1854,6 +1917,7 @@ JSON 格式如下：
       document.getElementById('audioUploadInput').addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (!file) return;
+        document.getElementById('analyzeErrorBox').classList.add('hidden');
         recordedBlob = file;
         recordedMimeType = file.type || 'audio/mpeg';
         setAudioPreview(file, `已上載音檔: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`);
@@ -1866,12 +1930,14 @@ JSON 格式如下：
         if (currentAudioUrl) { URL.revokeObjectURL(currentAudioUrl); currentAudioUrl = null; }
         document.getElementById('audioPlayer').removeAttribute('src');
         document.getElementById('audioPreviewBox').classList.add('hidden');
+        document.getElementById('analyzeErrorBox').classList.add('hidden');
         document.getElementById('recordTimer').textContent = '00:00';
         document.getElementById('recordStatusText').textContent = '準備就緒，撳掣開始錄音';
         showToast('已清除錄音');
       });
 
       document.getElementById('loadDemo2Btn').addEventListener('click', () => {
+        document.getElementById('analyzeErrorBox').classList.add('hidden');
         appState.diarizationMode = 'duo';
         updateDiarizationModeUI();
         document.getElementById('inputTitle').value = '新同事入職培訓與交接檢討 (2人)';
@@ -1886,6 +1952,7 @@ JSON 格式如下：
       });
 
       document.getElementById('loadDemoMultiBtn').addEventListener('click', () => {
+        document.getElementById('analyzeErrorBox').classList.add('hidden');
         appState.diarizationMode = 'multi';
         updateDiarizationModeUI();
         document.getElementById('inputTitle').value = '診所隱形牙箍覆診流程跨部門檢討 (4人)';
@@ -2161,13 +2228,15 @@ JSON 格式如下：
 
       const settingsModal = document.getElementById('settingsModal');
       const apiTestResult = document.getElementById('apiTestResult');
-      document.getElementById('settingsBtn').addEventListener('click', () => {
+      const openSettingsFn = () => {
         document.getElementById('apiKeyInput').value = appState.apiKey || '';
         document.getElementById('modelSelect').value = appState.model || DEFAULT_MODEL;
         apiTestResult.classList.add('hidden');
         settingsModal.classList.remove('hidden');
         settingsModal.classList.add('flex');
-      });
+      };
+      document.getElementById('settingsBtn').addEventListener('click', openSettingsFn);
+      document.getElementById('openSettingsFromBannerBtn').addEventListener('click', openSettingsFn);
       document.getElementById('closeSettingsBtn').addEventListener('click', () => {
         settingsModal.classList.add('hidden');
         settingsModal.classList.remove('flex');
@@ -2181,8 +2250,9 @@ JSON 格式如下：
         } catch (e) {}
         settingsModal.classList.add('hidden');
         settingsModal.classList.remove('flex');
+        document.getElementById('analyzeErrorBox').classList.add('hidden');
         updateAiModeBadge();
-        showToast(appState.apiKey ? `已啟用 ${appState.model}` : '已切換為本地智能模式');
+        showToast(appState.apiKey ? `已啟用 ${appState.model}` : '未設定 API Key');
       });
       document.getElementById('clearApiKeyBtn').addEventListener('click', () => {
         document.getElementById('apiKeyInput').value = '';
@@ -2220,7 +2290,7 @@ JSON 格式如下：
             throw new Error(msg);
           }
           apiTestResult.className = 'p-2.5 rounded-xl text-[11px] bg-teal-50 text-teal-800 border border-teal-200';
-          apiTestResult.textContent = `✓ 連線成功！已確認可用 ${modelId} 模型。`;
+          apiTestResult.textContent = `✓ 連線成功！已確認可用 ${modelId} 模型，記得按「儲存設定」。`;
         } catch (err) {
           apiTestResult.className = 'p-2.5 rounded-xl text-[11px] bg-rose-50 text-rose-800 border border-rose-200';
           apiTestResult.textContent = `✕ 連線失敗：${err.message}`;
