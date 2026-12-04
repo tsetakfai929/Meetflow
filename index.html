@@ -2,7 +2,7 @@
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MeetFlow AI — 牙科與團隊會議錄音 · 多人識別 · 雲端同步</title>
   <meta name="theme-color" content="#f0f9ff" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -39,7 +39,7 @@
     }
   </style>
 </head>
-<body class="h-screen flex flex-col overflow-hidden bg-[#f4f9fc]">
+<body class="h-[100dvh] flex flex-col overflow-hidden bg-[#f4f9fc]">
 
   <header class="h-14 bg-white/95 backdrop-blur border-b border-sky-100 px-3 sm:px-4 flex items-center justify-between shrink-0 z-20">
     <div class="flex items-center gap-2.5">
@@ -71,7 +71,7 @@
     </div>
   </header>
 
-  <div class="flex-1 flex overflow-hidden relative">
+  <div class="flex-1 min-h-0 flex overflow-hidden relative">
     <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/30 z-20 hidden lg:hidden"></div>
 
     <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 w-80 bg-white border-r border-sky-100 flex flex-col z-30 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
@@ -105,7 +105,7 @@
       <div id="sidebarList" class="flex-1 overflow-y-auto p-2 space-y-1.5"></div>
     </aside>
 
-    <main class="flex-1 overflow-y-auto bg-[#f4f9fc] p-4 sm:p-6">
+    <main class="flex-1 min-h-0 overflow-y-auto bg-[#f4f9fc] p-4 sm:p-6 pb-28 sm:pb-12" style="-webkit-overflow-scrolling: touch; padding-bottom: max(7.5rem, env(safe-area-inset-bottom));">
       <section id="studioView" class="max-w-4xl mx-auto space-y-4">
 
         <!-- Prominent API Key Warning Banner (Shown when API Key is missing) -->
@@ -162,6 +162,7 @@
                     </div>
                     <span id="micLevelHint" class="text-[10px] text-slate-400">待命</span>
                   </div>
+                  <p class="text-[10px] text-slate-400 mt-1">單次錄音上限：約 60 分鐘（語音壓縮模式 · 18MB 上限；長會議建議分段錄音）</p>
                 </div>
               </div>
 
@@ -374,21 +375,43 @@
             <p id="detailSummaryText" class="text-sm text-slate-700 leading-relaxed"></p>
           </div>
 
+          <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-xs">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 mb-3.5">
+              <i data-lucide="book-open" class="w-4 h-4 text-sky-600"></i>
+              <span>正式會議討論紀要（按議題詳述）</span>
+            </h3>
+            <div id="detailTopicsList" class="space-y-3.5"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-rose-200/80 p-5 shadow-xs">
+            <h3 class="text-sm font-bold text-rose-900 flex items-center gap-2 mb-3">
+              <i data-lucide="alert-circle" class="w-4 h-4 text-rose-500"></i>
+              <span>會上討論搵到嘅問題 (Pain Points)</span>
+            </h3>
+            <ul id="detailProblemsList" class="space-y-2 text-xs text-slate-700 leading-relaxed"></ul>
+          </div>
+
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="bg-white rounded-2xl border border-rose-200/80 p-5 shadow-xs">
-              <h3 class="text-sm font-bold text-rose-900 flex items-center gap-2 mb-3">
-                <i data-lucide="alert-circle" class="w-4 h-4 text-rose-500"></i>
-                <span>討論搵到嘅問題 (Pain Points)</span>
-              </h3>
-              <ul id="detailProblemsList" class="space-y-2 text-xs text-slate-700"></ul>
+            <div class="bg-white rounded-2xl border border-teal-200/90 p-5 shadow-xs">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="text-sm font-bold text-teal-900 flex items-center gap-2">
+                  <i data-lucide="message-square" class="w-4 h-4 text-teal-600"></i>
+                  <span>會上人類實質提出嘅建議</span>
+                </h3>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-700 border border-teal-200 shrink-0">真人講過</span>
+              </div>
+              <ul id="detailHumanSolutionsList" class="space-y-2.5 text-xs text-slate-700 leading-relaxed"></ul>
             </div>
 
-            <div class="bg-white rounded-2xl border border-teal-200/80 p-5 shadow-xs">
-              <h3 class="text-sm font-bold text-teal-900 flex items-center gap-2 mb-3">
-                <i data-lucide="lightbulb" class="w-4 h-4 text-teal-600"></i>
-                <span>建議解決方案 (Solutions)</span>
-              </h3>
-              <ul id="detailSolutionsList" class="space-y-2 text-xs text-slate-700"></ul>
+            <div class="bg-indigo-50/35 rounded-2xl border border-indigo-200/90 p-5 shadow-xs">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="text-sm font-bold text-indigo-950 flex items-center gap-2">
+                  <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
+                  <span>AI Gemini 延伸補充建議</span>
+                </h3>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-700 border border-indigo-200 shrink-0">AI 建議</span>
+              </div>
+              <ul id="detailAiSolutionsList" class="space-y-2.5 text-xs text-slate-700 leading-relaxed"></ul>
             </div>
           </div>
 
@@ -396,13 +419,13 @@
             <div class="flex items-center justify-between mb-3">
               <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <i data-lucide="check-square" class="w-4 h-4 text-sky-600"></i>
-                <span>最主要實質建議與跟進事項 (Action Items)</span>
+                <span>跟進事項清單 (Action Items)</span>
               </h3>
               <span id="actionProgressText" class="text-xs font-medium text-slate-500">0/0 已完成</span>
             </div>
             <div id="detailActionsList" class="space-y-2"></div>
             <div class="mt-3 pt-3 border-t border-slate-100 flex gap-2">
-              <input id="newActionInput" type="text" placeholder="手動補充一項實質建議或待辦..." class="flex-1 px-3 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-400" />
+              <input id="newActionInput" type="text" placeholder="手動補充一項跟進事項..." class="flex-1 px-3 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-400" />
               <button id="addActionBtn" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium transition">新增</button>
             </div>
           </div>
@@ -687,18 +710,32 @@
           speakerCount: 2,
           speakerNames: { 'Speaker 1': '發言人 1', 'Speaker 2': '發言人 2' },
           summary: '兩位同事檢討過去兩星期下午三點至五點前台等候時間過長嘅原因，發現主因係緊急加症未有預留緩衝時段，以及複診病人未有提前一日確認。雙方同意設立每日兩個緩衝位及啟用自動化提醒訊息。',
+          discussionTopics: [
+            {
+              heading: '一、下午時段診症延誤與排期擠塞原因',
+              content: '發言人 1 反映近兩星期下午三點後經常出現候診塞車，詢問是否新症與覆診重疊所致。發言人 2 解釋主要原因在於臨時緊急加症插隊，加上部分覆診病人遲到，令後續所有時段產生連鎖延誤。'
+            },
+            {
+              heading: '二、彈性緩衝時段與覆診提醒優化共識',
+              content: '發言人 1 提議每日下午 3:30 及 4:30 各預留 15 分鐘作為緩衝位（Buffer）以吸收突發加症；發言人 2 表示贊成，並補充可於覆診前一日發送 WhatsApp 確認訊息，以減低 No-show 比率及前台致電負荷。'
+            }
+          ],
           problems: [
             '下午 3:00–5:00 時段經常出現 20 分鐘以上延誤，病人投訴增加。',
             '臨時改期或 No-show 佔約 12%，但前台同事要逐個打電話確認，好花時間。'
           ],
-          solutions: [
+          humanSolutions: [
             '每日下午 3:30 及 4:30 各預留 15 分鐘「彈性緩衝時段」，專門吸收緊急加症。',
             '改用 WhatsApp 範本於覆診前 24 小時發送確認訊息，減少人手致電時間。'
           ],
+          aiSolutions: [
+            '建議於預約系統為經常遲到或曾 No-show 嘅個案加上內部提示標籤，安排於非繁忙時段覆診。',
+            '可於兩星期後統計下午時段平均等候分鐘數，作為決定是否微調緩衝位長度嘅客觀指標。'
+          ],
           actions: [
-            { id: 'act_1', text: '於預約系統設定每日 15:30 與 16:30 緩衝時段（下週一生效）', done: true },
-            { id: 'act_2', text: '撰寫 WhatsApp 24 小時前覆診確認短訊範本並測試', done: false },
-            { id: 'act_3', text: '兩星期後再檢視下午時段平均等候時間有冇跌返去 10 分鐘內', done: false }
+            { id: 'act_1', text: '於預約系統設定每日 15:30 與 16:30 緩衝時段（下週一生效）', source: 'human', done: true },
+            { id: 'act_2', text: '撰寫 WhatsApp 24 小時前覆診確認短訊範本並測試', source: 'human', done: false },
+            { id: 'act_3', text: '兩星期後追蹤下午時段平均等候時間有冇跌返去 10 分鐘內', source: 'ai', done: false }
           ],
           transcript: [
             { speaker: 'Speaker 1', time: '00:08', text: '呢排下午三點後成日塞車，係咪因為新症同覆診時間撞埋一齊？' },
@@ -1250,23 +1287,51 @@
       renderQaMessages(m);
 
       document.getElementById('detailSummaryText').textContent = m.summary || '暫無摘要';
+
+      const topics = Array.isArray(m.discussionTopics) ? m.discussionTopics : [];
+      const topicsEl = document.getElementById('detailTopicsList');
+      if (topics.length > 0) {
+        topicsEl.innerHTML = topics.map((tp, idx) => `
+          <div class="p-3.5 rounded-xl bg-sky-50/40 border border-sky-100/90 space-y-1.5">
+            <h4 class="text-xs font-bold text-slate-900">${escapeHtml(tp.heading || ('議題 ' + (idx + 1)))}</h4>
+            <p class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">${escapeHtml(tp.content || '')}</p>
+          </div>
+        `).join('');
+      } else {
+        topicsEl.innerHTML = '<p class="text-xs text-slate-400">（舊版紀錄未有分段議題詳述；新錄音分析將自動以「標題＋詳細內文」格式呈現。）</p>';
+      }
+
       document.getElementById('detailProblemsList').innerHTML = (m.problems || []).length
         ? m.problems.map(p => `<li class="flex items-start gap-2"><span class="text-rose-500 font-bold">•</span><span>${escapeHtml(p)}</span></li>`).join('')
         : '<li class="text-slate-400">未記錄特定問題</li>';
-      document.getElementById('detailSolutionsList').innerHTML = (m.solutions || []).length
-        ? m.solutions.map(s => `<li class="flex items-start gap-2"><span class="text-teal-600 font-bold">✓</span><span>${escapeHtml(s)}</span></li>`).join('')
-        : '<li class="text-slate-400">未記錄解決方案</li>';
+
+      const humanSols = Array.isArray(m.humanSolutions) ? m.humanSolutions : (Array.isArray(m.solutions) ? m.solutions : []);
+      const aiSols = Array.isArray(m.aiSolutions) ? m.aiSolutions : [];
+
+      document.getElementById('detailHumanSolutionsList').innerHTML = humanSols.length
+        ? humanSols.map(item => `<li class="flex items-start gap-2"><span class="text-teal-600 font-bold">✓</span><span>${escapeHtml(item)}</span></li>`).join('')
+        : '<li class="text-slate-400">會上暫未明確提出具體解決方案</li>';
+
+      document.getElementById('detailAiSolutionsList').innerHTML = aiSols.length
+        ? aiSols.map(item => `<li class="flex items-start gap-2"><span class="text-indigo-500 font-bold">✦</span><span>${escapeHtml(item)}</span></li>`).join('')
+        : '<li class="text-slate-400">暫無 AI 延伸建議（新錄音分析將自動生成）</li>';
 
       const actions = Array.isArray(m.actions) ? m.actions : [];
       const doneCount = actions.filter(a => a.done).length;
       document.getElementById('actionProgressText').textContent = `${doneCount}/${actions.length} 已完成`;
       document.getElementById('detailActionsList').innerHTML = actions.length
-        ? actions.map(a => `
-          <label class="flex items-start gap-2.5 p-2.5 rounded-xl border ${a.done ? 'bg-slate-50 border-slate-100' : 'bg-white border-slate-200 hover:border-sky-200'} cursor-pointer transition">
-            <input type="checkbox" data-act-id="${escapeHtml(a.id)}" ${a.done ? 'checked' : ''} class="mt-0.5 rounded text-sky-600 focus:ring-sky-500" />
-            <span class="text-xs flex-1 ${a.done ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(a.text)}</span>
-          </label>
-        `).join('')
+        ? actions.map(a => {
+          const srcBadge = a.source === 'ai'
+            ? '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold shrink-0">AI 建議</span>'
+            : (a.source === 'human' ? '<span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 text-[10px] font-semibold shrink-0">會上提及</span>' : '');
+          return `
+            <label class="flex items-start gap-2.5 p-2.5 rounded-xl border ${a.done ? 'bg-slate-50 border-slate-100' : 'bg-white border-slate-200 hover:border-sky-200'} cursor-pointer transition">
+              <input type="checkbox" data-act-id="${escapeHtml(a.id)}" ${a.done ? 'checked' : ''} class="mt-0.5 rounded text-sky-600 focus:ring-sky-500" />
+              <span class="text-xs flex-1 leading-relaxed ${a.done ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(a.text)}</span>
+              ${srcBadge}
+            </label>
+          `;
+        }).join('')
         : '<p class="text-xs text-slate-400">暫無待辦建議</p>';
 
       document.querySelectorAll('#detailActionsList input[type="checkbox"]').forEach(cb => {
@@ -1516,9 +1581,15 @@
         : '';
 
       try {
-        mediaRecorder = supportedMime ? new MediaRecorder(mediaStream, { mimeType: supportedMime }) : new MediaRecorder(mediaStream);
+        const recOpts = { audioBitsPerSecond: 32000 };
+        if (supportedMime) recOpts.mimeType = supportedMime;
+        mediaRecorder = new MediaRecorder(mediaStream, recOpts);
       } catch (err) {
-        mediaRecorder = new MediaRecorder(mediaStream);
+        try {
+          mediaRecorder = supportedMime ? new MediaRecorder(mediaStream, { mimeType: supportedMime }) : new MediaRecorder(mediaStream);
+        } catch (err2) {
+          mediaRecorder = new MediaRecorder(mediaStream);
+        }
       }
       recordedMimeType = mediaRecorder.mimeType || supportedMime || 'audio/mp4';
 
@@ -1750,24 +1821,35 @@
           ? `【多人識別模式】：請仔細聆聽音訊入面唔同人嘅聲線音高、語速、語氣與停頓換人位置，準確區分所有不同發言人（預期人數：${expectedSpeakers}）。${speakerHints ? `已知參與者角色/稱呼提示：${speakerHints}（請將對應發言人填入 speakerNames）。` : ''} 每個發言人必須使用一致嘅代號 "Speaker 1", "Speaker 2", "Speaker 3"...。${bookmarkHint}`
           : `【雙人對話模式】：請仔細分辨最多兩位不同發言人（"Speaker 1", "Speaker 2"）；如果整段錄音只有 1 個人講嘢，就只標記為 "Speaker 1" 並設 speakerCount 為 1。${bookmarkHint}`);
 
-      const prompt = `你係一位精通香港廣東話（Cantonese）同中英夾雜職場/牙科對話嘅專業會議紀錄 AI。${modeInstruction}
+      const prompt = `你係一位精通香港廣東話（Cantonese）同中英夾雜對話嘅專業會議紀錄 AI。${modeInstruction}
 
-請嚴格按照真實音訊內容轉寫及分析，唔好自行虛構無講過嘅內容，並以純 JSON 格式回覆（唔好加 markdown code block）：
-1. 聽清楚香港廣東話口語（如「係咪」、「唔該」、「搞掂」、「覆診」、「牙箍」）以及夾雜嘅英文專有名詞，盡量忠實轉寫成自然廣東話書寫或專業繁體中文。
-2. 準確統計發言人數 speakerCount 並提供 speakerNames 對應表（如未知真實姓名則標記為 "發言人 1"、"發言人 2" 等）。
-3. 生成按時間順序嘅對話分段 transcript（包含 speaker、time、text）。
-4. 提煉清晰摘要 summary、討論搵到嘅問題 problems、建議解決方案 solutions、以及最主要實質建議跟進事項 actions。
-5. 建議一個簡短標題 suggestedTitle 同 2-3 個標籤 suggestedTags。
+請嚴格按照真實音訊內容轉寫及整理成一份【正式會議紀錄】，必須清楚區分「會上人類真實講過嘅內容」同「你（AI Gemini）額外補充嘅建議」，嚴禁混淆，並以純 JSON 格式回覆（唔好加 markdown code block）：
+1. 忠實轉寫廣東話口語與夾雜英文名詞，生成按時間順序嘅 transcript（包含 speaker、time、text）、準確統計 speakerCount 及 speakerNames 對應表。
+2. 撰寫簡潔嘅核心摘要 summary。
+3. 將討論過嘅內容按主題整理成正式嘅「議題紀要」discussionTopics（每個議題包含「heading 標題」同埋「content 詳細內文」，用完整段落清楚交代討論脈絡、各方考量與結論，好似真正會議紀錄一樣）。
+4. 列出會上討論搵到嘅問題 problems。
+5. **嚴格分開兩類建議**：
+   - humanSolutions：只寫「會上人類實質親口講過或達成共識嘅方案／建議」（如果會上無提出，可留空陣列）。
+   - aiSolutions：只寫「你（AI Gemini）根據對話內容額外延伸分析、提醒風險或補充嘅實用建議」。
+6. 列出跟進事項 actions，每項標註 source 為 "human"（會上親口決定）或 "ai"（AI 延伸建議）。
+7. 建議簡短標題 suggestedTitle 同 2-3 個標籤 suggestedTags。
 
 JSON 格式如下：
 {
   "suggestedTitle": "標題",
   "speakerCount": 2,
   "speakerNames": {"Speaker 1": "發言人 1", "Speaker 2": "發言人 2"},
-  "summary": "摘要...",
+  "summary": "核心摘要...",
+  "discussionTopics": [
+    {"heading": "一、議題標題", "content": "詳細內文解釋雙方討論嘅背景、觀點、考量同結論..."}
+  ],
   "problems": ["問題1", "問題2"],
-  "solutions": ["方案1", "方案2"],
-  "actions": ["實質建議1", "實質建議2"],
+  "humanSolutions": ["會上真人實質提出嘅建議1"],
+  "aiSolutions": ["AI Gemini 額外補充嘅建議1"],
+  "actions": [
+    {"text": "具體跟進行動1", "source": "human"},
+    {"text": "AI 建議跟進行動2", "source": "ai"}
+  ],
   "suggestedTags": ["標籤1", "標籤2"],
   "transcript": [{"speaker": "Speaker 1", "time": "00:05", "text": "..."}]
 }`;
@@ -1840,11 +1922,25 @@ JSON 格式如下：
         summary: mode === 'solo'
           ? `是次單人語音備忘（${Object.values(speakerNames)[0] || '發言人 1'}）整理咗 ${lines.length} 段核心想法，記錄現有工作痛點與即時跟進方向。`
           : `是次${mode === 'multi' ? '多人會議' : '雙人對話'}共識別到 ${detectedSpeakers} 位發言人（${Object.values(speakerNames).join('、')}），圍繞核心工作痛點交流意見並擬定可行改善方案。`,
+        discussionTopics: [
+          {
+            heading: '一、討論背景與核心現況',
+            content: transcript.slice(0, Math.max(1, Math.ceil(transcript.length / 2))).map(t => `${speakerNames[t.speaker] || t.speaker}提到：${t.text}`).join(' ')
+          },
+          ...(transcript.length > 1 ? [{
+            heading: '二、提出方向與初步共識',
+            content: transcript.slice(Math.ceil(transcript.length / 2)).map(t => `${speakerNames[t.speaker] || t.speaker}建議／回應：${t.text}`).join(' ')
+          }] : [])
+        ],
         problems: problems.length ? problems : ['對話中提及現有流程存在時間耗損或交接銜接問題，需要進一步標準化。'],
-        solutions: solutions.length ? solutions : ['由各參與角色分工測試簡化流程，並設定明確檢查點跟進成效。'],
+        humanSolutions: solutions.length ? solutions : ['會上提及先按討論方向分工落實並觀察執行情況。'],
+        aiSolutions: [
+          '建議為各項跟進事項補上明確負責人與完成日期，避免執行時出現遺漏。',
+          '建議將相關紀錄打包到對應項目，並於一至兩星期後檢討改善成效。'
+        ],
         actions: [
-          '落實會議中提出嘅首要改善方案並確認負責人',
-          '將相關討論要點打包到對應項目資料夾，一星期後覆檢進度'
+          { text: '落實會上討論提出嘅首要改善方向', source: 'human' },
+          { text: '設定覆檢日期並記錄執行前後差異', source: 'ai' }
         ],
         suggestedTags: [mode === 'solo' ? '個人備忘' : (mode === 'multi' ? '多人會議' : '一對一'), '待跟進'],
         transcript
@@ -1932,11 +2028,14 @@ JSON 格式如下：
         speakerCount,
         speakerNames,
         summary: String(result?.summary || '暫無摘要'),
+        discussionTopics: Array.isArray(result?.discussionTopics) ? result.discussionTopics.filter(tp => tp && (tp.heading || tp.content)) : [],
         problems: Array.isArray(result?.problems) ? result.problems : [],
-        solutions: Array.isArray(result?.solutions) ? result.solutions : [],
+        humanSolutions: Array.isArray(result?.humanSolutions) ? result.humanSolutions : (Array.isArray(result?.solutions) ? result.solutions : []),
+        aiSolutions: Array.isArray(result?.aiSolutions) ? result.aiSolutions : [],
         actions: (Array.isArray(result?.actions) ? result.actions : []).map((t, idx) => ({
           id: `act_${Date.now()}_${idx}`,
           text: typeof t === 'string' ? t : String(t?.text || ''),
+          source: (typeof t === 'object' && t?.source === 'ai') ? 'ai' : 'human',
           done: false
         })).filter(a => a.text),
         transcript
@@ -2298,7 +2397,7 @@ JSON 格式如下：
         const m = appState.data.meetings.find(x => x.id === appState.selectedMeetingId);
         if (m) {
           if (!m.actions) m.actions = [];
-          m.actions.push({ id: 'act_' + Date.now(), text: val, done: false });
+          m.actions.push({ id: 'act_' + Date.now(), text: val, source: 'human', done: false });
           m.updatedAt = new Date().toISOString();
           inp.value = '';
           saveState();
@@ -2316,9 +2415,11 @@ JSON 格式如下：
           proj ? `- **打包項目**: ${proj.name}` : '',
           (m.tags && m.tags.length) ? `- **標示**: ${m.tags.map(t => '#' + t).join(' ')}` : '',
           `\n## 核心摘要\n${m.summary}`,
-          `\n## 討論問題\n${(m.problems || []).map(p => `- ${p}`).join('\n')}`,
-          `\n## 建議解決方案\n${(m.solutions || []).map(s => `- ${s}`).join('\n')}`,
-          `\n## 實質建議與跟進事項\n${(m.actions || []).map(a => `- [${a.done ? 'x' : ' '}] ${a.text}`).join('\n')}`,
+          (m.discussionTopics && m.discussionTopics.length) ? `\n## 正式會議討論紀要\n${m.discussionTopics.map(tp => `### ${tp.heading}\n${tp.content}`).join('\n\n')}` : '',
+          `\n## 會上討論問題\n${(m.problems || []).map(p => `- ${p}`).join('\n')}`,
+          `\n## 會上人類實質提出嘅建議\n${((m.humanSolutions || m.solutions || [])).map(x => `- ${x}`).join('\n')}`,
+          (m.aiSolutions && m.aiSolutions.length) ? `\n## AI Gemini 延伸補充建議\n${m.aiSolutions.map(x => `- ${x}`).join('\n')}` : '',
+          `\n## 跟進事項清單\n${(m.actions || []).map(a => `- [${a.done ? 'x' : ' '}] ${a.source === 'ai' ? '[AI建議] ' : '[會上提及] '}${a.text}`).join('\n')}`,
           `\n## 對話紀錄\n${(m.transcript || []).map(t => `- **${(m.speakerNames && m.speakerNames[t.speaker]) || t.speaker}** (${t.time}): ${t.text}`).join('\n')}`
         ].filter(Boolean).join('\n');
       };
