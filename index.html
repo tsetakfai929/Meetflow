@@ -1680,7 +1680,7 @@
       }
 
       const totalBytes = audioQueue.reduce((sum, x) => sum + (x.size || 0), 0);
-      const needsChunking = totalBytes > 13 * 1024 * 1024;
+      const needsChunking = totalBytes > 5 * 1024 * 1024;
       info.textContent = `已加入 ${audioQueue.length} 段音檔（共 ${formatBytes(totalBytes)}）${needsChunking ? ' · 將自動壓縮分段並合併分析' : ''}`;
       box.classList.remove('hidden');
 
@@ -2110,12 +2110,90 @@
       });
     }
 
+    function repairTruncatedJson(str) {
+      let s = str.trim();
+      const firstBrace = s.indexOf('{');
+      if (firstBrace > 0) s = s.slice(firstBrace);
+
+      // Scan character by character to track open string and bracket stack
+      let inStr = false;
+      let escaped = false;
+      const stack = [];
+      let lastSafeEnd = -1;
+
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        if (inStr) {
+          if (escaped) {
+            escaped = false;
+          } else if (ch === '\\') {
+            escaped = true;
+          } else if (ch === '"') {
+            inStr = false;
+          }
+        } else {
+          if (ch === '"') {
+            inStr = true;
+          } else if (ch === '{' || ch === '[') {
+            stack.push(ch);
+          } else if (ch === '}' || ch === ']') {
+            stack.pop();
+            if (stack.length === 0) return s.slice(0, i + 1);
+            lastSafeEnd = i;
+          }
+        }
+      }
+
+      // If truncated inside a string or value, close the string cleanly and unwind open brackets
+      let fixed = s;
+      if (inStr) {
+        if (escaped) fixed = fixed.slice(0, -1);
+        fixed += '"';
+      }
+      // Remove any trailing dangling comma or colon before closing
+      fixed = fixed.replace(/[,:\s]+$/, '');
+      // Re-scan to get exact remaining bracket stack
+      const remStack = [];
+      let inS2 = false, esc2 = false;
+      for (let i = 0; i < fixed.length; i++) {
+        const ch = fixed[i];
+        if (inS2) {
+          if (esc2) esc2 = false;
+          else if (ch === '\\') esc2 = true;
+          else if (ch === '"') inS2 = false;
+        } else {
+          if (ch === '"') inS2 = true;
+          else if (ch === '{') remStack.push('}');
+          else if (ch === '[') remStack.push(']');
+          else if (ch === '}' || ch === ']') remStack.pop();
+        }
+      }
+      while (remStack.length > 0) fixed += remStack.pop();
+      return fixed;
+    }
+
     function extractJsonFromText(raw) {
       const cleaned = String(raw || '').trim()
         .replace(/^```(?:json)?\s*/i, '')
         .replace(/\s*```$/i, '')
         .trim();
-      return JSON.parse(cleaned);
+      try {
+        return JSON.parse(cleaned);
+      } catch (e1) {
+        // Attempt 1: repair truncated / unterminated JSON string cleanly
+        try {
+          return JSON.parse(repairTruncatedJson(cleaned));
+        } catch (e2) {
+          // Attempt 2: strip back to last complete array object '}' and close brackets
+          const lastObjEnd = cleaned.lastIndexOf('}');
+          if (lastObjEnd > 10) {
+            try {
+              return JSON.parse(repairTruncatedJson(cleaned.slice(0, lastObjEnd + 1)));
+            } catch (e3) {}
+          }
+          throw e1;
+        }
+      }
     }
 
     async function callGeminiEndpoint(modelId, parts) {
@@ -2127,7 +2205,8 @@
           contents: [{ parts }],
           generationConfig: {
             responseMimeType: 'application/json',
-            temperature: 0.2
+            temperature: 0.2,
+            maxOutputTokens: 65536
           }
         })
       });
@@ -2147,93 +2226,110 @@
       return extractJsonFromText(textOut);
     }
 
-    // ==================== CLIENT-SIDE 16kHz MONO COMPRESSION & AUTO-CHUNKING (iOS SAFARI CORS-SAFE) ====================
-    function encodePcm16Wav(float32Samples, sampleRate) {
-      const numSamples = float32Samples.length;
-      const buffer = new ArrayBuffer(44 + numSamples * 2);
+    // ==================== ULTRA-LIGHT 16kHz 8-BIT MONO WAV + ZERO-OFFLINE-RAM CHUNKING (iOS SAFE) ====================
+    function encodePcm8Wav(float32Src, srcStart, srcEnd, srcRate, targetRate) {
+      const ratio = srcRate / targetRate;
+      const outLen = Math.max(1, Math.floor((srcEnd - srcStart) / ratio));
+      const buffer = new ArrayBuffer(44 + outLen);
       const view = new DataView(buffer);
       const writeStr = (offset, str) => {
         for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
       };
       writeStr(0, 'RIFF');
-      view.setUint32(4, 36 + numSamples * 2, true);
+      view.setUint32(4, 36 + outLen, true);
       writeStr(8, 'WAVE');
       writeStr(12, 'fmt ');
       view.setUint32(16, 16, true);
       view.setUint16(20, 1, true); // PCM
       view.setUint16(22, 1, true); // Mono
-      view.setUint32(24, sampleRate, true);
-      view.setUint32(28, sampleRate * 2, true);
-      view.setUint16(32, 2, true);
-      view.setUint16(34, 16, true);
+      view.setUint32(24, targetRate, true);
+      view.setUint32(28, targetRate, true); // ByteRate = sampleRate * 1 channel * 1 byte
+      view.setUint16(32, 1, true); // BlockAlign = 1
+      view.setUint16(34, 8, true); // 8-bit unsigned PCM (~0.96 MB/min -> 2.5 min = 2.4 MB!)
       writeStr(36, 'data');
-      view.setUint32(40, numSamples * 2, true);
-      let offset = 44;
-      for (let i = 0; i < numSamples; i++) {
-        let sample = Math.max(-1, Math.min(1, float32Samples[i]));
-        view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
-        offset += 2;
+      view.setUint32(40, outLen, true);
+
+      const bytes = new Uint8Array(buffer, 44);
+      for (let i = 0; i < outLen; i++) {
+        const srcPos = srcStart + i * ratio;
+        const idx0 = Math.floor(srcPos);
+        const idx1 = Math.min(srcEnd - 1, idx0 + 1);
+        const frac = srcPos - idx0;
+        const sample = float32Src[idx0] * (1 - frac) + float32Src[idx1] * frac;
+        const clamped = Math.max(-1, Math.min(1, sample));
+        bytes[i] = Math.max(0, Math.min(255, Math.round((clamped + 1) * 127.5)));
       }
       return new Blob([buffer], { type: 'audio/wav' });
     }
 
-    async function decodeAndSplitAudioItem(item, chunkSeconds = 300) {
+    async function decodeAndSplitAudioItem(item, chunkSeconds = 150) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-      if (!AudioCtx || !OfflineCtx) {
-        throw new Error('此瀏覽器不支援自動音檔壓縮分段');
+      if (!AudioCtx) {
+        throw new Error('此瀏覽器不支援音檔自動解碼壓縮');
       }
-      const arrayBuf = await item.blob.arrayBuffer();
+      let arrayBuf;
+      try {
+        arrayBuf = await item.blob.arrayBuffer();
+      } catch (e) {
+        throw new Error(`讀取音檔失敗（${item.name}）：${e.message}`);
+      }
       const ctx = new AudioCtx();
       let decoded = null;
       try {
-        decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
+        decoded = await ctx.decodeAudioData(arrayBuf);
+      } catch (e) {
+        throw new Error(`解碼音檔失敗（檔案過大或格式不支援，建議先將超長錄音分拆成 20–30 分鐘一段）：${e.message}`);
       } finally {
         try { await ctx.close(); } catch (e) {}
       }
 
-      // Downsample to 16kHz Mono (crystal clear for Cantonese speech, ~1.92 MB/min -> 5 min = ~9.6 MB WAV)
+      const srcRate = decoded.sampleRate || 44100;
       const targetRate = 16000;
-      const totalFrames = Math.max(1, Math.ceil(decoded.duration * targetRate));
-      const offline = new OfflineCtx(1, totalFrames, targetRate);
-      const src = offline.createBufferSource();
-      src.buffer = decoded;
-      src.connect(offline.destination);
-      src.start(0);
-      const rendered = await offline.startRendering();
-      const channelData = rendered.getChannelData(0);
+      const channelData = decoded.getChannelData(0);
+      const totalSamples = channelData.length;
+      const srcFramesPerChunk = Math.floor(srcRate * chunkSeconds);
 
-      const framesPerChunk = targetRate * chunkSeconds;
       const chunks = [];
-      for (let start = 0; start < channelData.length; start += framesPerChunk) {
-        const end = Math.min(channelData.length, start + framesPerChunk);
-        const slice = channelData.subarray(start, end);
-        const wavBlob = encodePcm16Wav(slice, targetRate);
+      for (let start = 0; start < totalSamples; start += srcFramesPerChunk) {
+        const end = Math.min(totalSamples, start + srcFramesPerChunk);
+        const wavBlob = encodePcm8Wav(channelData, start, end, srcRate, targetRate);
+        const startSec = Math.floor(start / srcRate);
+        const endSec = Math.floor(end / srcRate);
         chunks.push({
           blob: wavBlob,
           mimeType: 'audio/wav',
           size: wavBlob.size,
-          offsetSec: Math.floor(start / targetRate),
-          name: `${item.name} (${formatTimer(Math.floor(start / targetRate))}–${formatTimer(Math.floor(end / targetRate))})`
+          offsetSec: startSec,
+          name: `${item.name} (${formatTimer(startSec)}–${formatTimer(endSec)})`
         });
       }
+      decoded = null; // Release RAM immediately for iPhone Safari
       return chunks;
     }
 
-    async function runGeminiWithFallback(parts) {
+    async function runGeminiWithFallback(parts, stepLabel = '') {
       const primary = appState.model || DEFAULT_MODEL;
       const tryList = [primary, ...FALLBACK_MODELS.filter(m => m !== primary)];
       let lastErr = null;
       for (const modelId of tryList) {
-        try {
-          return await callGeminiEndpoint(modelId, parts);
-        } catch (err) {
-          lastErr = err;
-          const canRetryNext = err.status === 404 || /not found|not supported|deprecated|invalid model/i.test(err.message);
-          if (!canRetryNext) throw err;
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          try {
+            return await callGeminiEndpoint(modelId, parts);
+          } catch (err) {
+            lastErr = err;
+            const isTransient = !err.status || err.status === 429 || err.status >= 500 || /load failed|failed to fetch|network/i.test(err.message);
+            if (isTransient && attempt < 2) {
+              await new Promise(r => setTimeout(r, err.status === 429 ? 4000 : 1800));
+              continue;
+            }
+            const canRetryNext = err.status === 404 || /not found|not supported|deprecated|invalid model/i.test(err.message);
+            if (canRetryNext) break;
+            throw new Error(stepLabel ? `【${stepLabel}】${err.message}` : err.message);
+          }
         }
       }
-      throw lastErr || new Error('所有 Gemini 模型均未能完成分析');
+      const finalMsg = lastErr ? lastErr.message : '所有 Gemini 模型均未能完成分析';
+      throw new Error(stepLabel ? `【${stepLabel}】${finalMsg}` : finalMsg);
     }
 
     async function callGeminiAnalysis(audios, rawText, mode, expectedSpeakers, speakerHints, onProgress) {
@@ -2281,7 +2377,7 @@ JSON 格式如下：
       const totalBytes = audioList.reduce((sum, x) => sum + (x.size || 0), 0);
 
       // FAST PATH: Total audio <= 13 MB -> direct single-request inlineData (proven 100% CORS-free on iPhone Safari & Chrome)
-      if (totalBytes <= 13 * 1024 * 1024) {
+      if (totalBytes <= 5 * 1024 * 1024) {
         const parts = [{ text: finalJsonSchemaPrompt }];
         if (rawText) parts.push({ text: `用戶補充嘅背景關鍵字或草稿（請用嚟輔助辨識專有名詞）：\n${rawText}` });
         if (audioList.length > 1) {
@@ -2302,11 +2398,11 @@ JSON 格式如下：
       const allChunks = [];
       for (let i = 0; i < audioList.length; i++) {
         const item = audioList[i];
-        if (item.size <= 11 * 1024 * 1024) {
+        if (item.size <= 4.5 * 1024 * 1024) {
           allChunks.push({ blob: item.blob, mimeType: item.mimeType || 'audio/mp4', size: item.size, offsetSec: 0, name: item.name });
         } else {
           if (onProgress) onProgress(`正在將大音檔 ${i + 1}/${audioList.length} 壓縮為高清語音分段...`);
-          const splitChunks = await decodeAndSplitAudioItem(item, 300); // 5 min per chunk (~9.6 MB WAV)
+          const splitChunks = await decodeAndSplitAudioItem(item, 150); // 2.5 min per chunk (~2.4 MB WAV, iOS timeout-safe)
           allChunks.push(...splitChunks);
         }
       }
@@ -2332,7 +2428,10 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
         const chunkRes = await runGeminiWithFallback([
           { text: chunkPrompt },
           { inlineData: { mimeType: ch.mimeType, data: b64 } }
-        ]);
+        ], `第 ${c + 1}/${allChunks.length} 段語音轉寫 (${formatBytes(ch.size)})`);
+        if (c < allChunks.length - 1) {
+          await new Promise(r => setTimeout(r, 1200)); // Gentle pacing for Gemini Free Tier RPM
+        }
         if (chunkRes?.speakerNames && typeof chunkRes.speakerNames === 'object') {
           knownSpeakersHint = Object.entries(chunkRes.speakerNames).map(([k, v]) => `${k}=${v}`).join(', ');
         }
@@ -2348,18 +2447,20 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
         }
       }
 
-      // Final synthesis call (text-only, super fast) to produce the unified formal meeting minutes
+      // Final synthesis call (text-only, super fast) — ask ONLY for structured minutes (NOT repeating the full transcript, so JSON never truncates!)
       if (onProgress) onProgress(`正在整合全部 ${allChunks.length} 段內容為正式會議紀錄...`);
       const fullTranscriptText = mergedTranscript.map(t => `${t.speaker} (${t.time}): ${t.text}`).join('\n');
-      const synthResult = await runGeminiWithFallback([
-        { text: finalJsonSchemaPrompt },
-        { text: `以下是整場會議全部 ${allChunks.length} 段音檔合併後嘅完整逐字對話與分段摘要，請整合為一份連貫完整嘅正式會議紀錄：\n\n分段摘要：\n${chunkNotes.join('\n')}\n\n完整對話：\n${fullTranscriptText}` }
-      ]);
+      const synthPromptNoTranscript = finalJsonSchemaPrompt.replace(
+        '"transcript": [{"speaker": "Speaker 1", "time": "00:05", "text": "..."}]',
+        '"transcript": []'
+      ) + '\n重要：唔需要喺 JSON 重複輸出 transcript（請留空陣列 []），系統會自動附加完整逐字稿，請集中將 summary、discussionTopics、problems、humanSolutions、aiSolutions 同 actions 寫得詳盡清晰。';
 
-      // Preserve the full verbatim merged transcript if synthesis shortened it
-      if (mergedTranscript.length > (Array.isArray(synthResult?.transcript) ? synthResult.transcript.length : 0)) {
-        synthResult.transcript = mergedTranscript;
-      }
+      const synthResult = await runGeminiWithFallback([
+        { text: synthPromptNoTranscript },
+        { text: `以下是整場會議全部 ${allChunks.length} 段音檔合併後嘅完整逐字對話與分段摘要，請整合為一份連貫完整嘅正式會議紀錄：\n\n分段摘要：\n${chunkNotes.join('\n')}\n\n完整對話：\n${fullTranscriptText}` }
+      ], '最終會議紀錄整合');
+
+      synthResult.transcript = mergedTranscript;
       return synthResult;
     }
 
