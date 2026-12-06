@@ -146,6 +146,34 @@
 
           <!-- Recorder Box -->
           <div id="recorderCard" class="soft-recorder-bg rounded-2xl p-4 sm:p-5 border border-sky-200/80 shadow-inner transition-all">
+            <!-- Recording Source Tabs: In-Person Mic vs Online Call (Zoom / WhatsApp / Meet) -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3.5 mb-3.5 border-b border-sky-200/70">
+              <div class="inline-flex rounded-xl bg-white/90 p-1 border border-sky-200 self-start gap-0.5">
+                <button id="sourceMicBtn" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold bg-sky-600 text-white transition inline-flex items-center gap-1.5">
+                  <i data-lucide="mic" class="w-3.5 h-3.5"></i>
+                  <span>現場麥克風錄音</span>
+                </button>
+                <button id="sourceCallBtn" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition inline-flex items-center gap-1.5">
+                  <i data-lucide="phone-call" class="w-3.5 h-3.5"></i>
+                  <span>線上會議 / 通話錄音 (Zoom · WhatsApp)</span>
+                </button>
+              </div>
+              <span id="callSourceStatusBadge" class="hidden text-[11px] font-semibold text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full">雙軌混音：對方聲音 + 我方咪高峰</span>
+            </div>
+
+            <!-- Online Call Dual-Channel Setup & iOS Guidance Strip -->
+            <div id="callModeGuideBox" class="hidden mb-3.5 p-3 rounded-xl bg-white/90 border border-sky-200 text-[11px] text-slate-700 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-sky-900">💻 電腦 Chrome / Edge 雙軌錄音步驟（Zoom / WhatsApp Web / Meet / Teams）：</span>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-700 font-medium">
+                  <input id="includeMicInCallCheckbox" type="checkbox" checked class="rounded text-sky-600 focus:ring-sky-500" />
+                  <span>同時錄埋我方咪高峰</span>
+                </label>
+              </div>
+              <p class="text-slate-600 leading-relaxed">撳下面紅色掣後，喺瀏覽器彈出視窗揀選你開會嘅 <strong>Chrome 分頁</strong>（例如 WhatsApp Web / Zoom / Meet）並<strong>務必勾選「同時分享分頁音訊 (Share tab audio)」</strong>，系統就會將對方聲音同你把聲同步混音錄低。</p>
+              <p id="iosCallNotice" class="hidden p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 leading-relaxed"><strong>📱 iPhone / iPad 提示：</strong>Apple iOS 系統基於私隱限制，唔允許任何手機瀏覽器直接截取 WhatsApp／Zoom 通話聲音。建議改用<strong>電腦 Chrome</strong> 打開本網址做雙軌錄音，或者用 Zoom 錄音／另一部機開擴音錄低後按右邊「上載音檔」匯入 `.m4a` 檔分析。</p>
+            </div>
+
             <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
               <div class="flex items-center gap-4 w-full sm:w-auto">
                 <button id="recordBtn" type="button" class="w-14 h-14 rounded-full bg-rose-500 hover:bg-rose-600 active:scale-95 flex items-center justify-center text-white shadow-md cursor-pointer transition shrink-0 focus:outline-none" title="開始 / 停止錄音">
@@ -164,7 +192,7 @@
                     </div>
                     <span id="micLevelHint" class="text-[10px] text-slate-400">待命</span>
                   </div>
-                  <p class="text-[10px] text-slate-400 mt-1">已啟用 Gemini Files API：支援超大音檔（最高 2GB / 9.5 小時）及同一會議上載多個音檔合併分析</p>
+                  <p class="text-[10px] text-slate-400 mt-1">已啟用自動語音壓縮與智能分段：支援大體積 .m4a / .mp3 音檔及同一會議多段音檔合併分析（完全兼容 iPhone）</p>
                 </div>
               </div>
 
@@ -194,6 +222,19 @@
             </div>
             <div id="bookmarksBar" class="hidden mt-2 flex flex-wrap items-center gap-1.5 text-[11px]"></div>
             <div id="micErrorBox" class="hidden mt-2.5 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed"></div>
+            <div id="interruptionBanner" class="hidden mt-3 p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+              <div class="space-y-0.5">
+                <div class="font-bold text-amber-900 flex items-center gap-1.5">
+                  <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                  <span id="interruptionTitle">偵測到播放音樂或音訊中斷，已自動暫停錄音</span>
+                </div>
+                <p id="interruptionDesc" class="text-[11px] text-amber-800 leading-relaxed">剛才錄好嘅部分已自動安全保存喺下方音檔清單。請先停止音樂／影片，再手動撳掣重新開啟麥克風繼續錄音，最後會自動合併分析。</p>
+              </div>
+              <button id="resumeAfterInterruptBtn" type="button" class="px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold shrink-0 inline-flex items-center justify-center gap-1.5 shadow-xs transition">
+                <i data-lucide="mic" class="w-3.5 h-3.5"></i>
+                <span>手動繼續錄音</span>
+              </button>
+            </div>
 
             <div id="audioPreviewBox" class="hidden mt-3 pt-3 border-t border-sky-200/70 space-y-2.5">
               <div class="flex items-center justify-between gap-2">
@@ -676,12 +717,30 @@
       <div class="flex-1 min-h-0 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2">
         <img id="exportedImagePreview" src="" alt="匯出嘅會議紀錄圖片" class="w-full h-auto rounded-lg shadow-xs" />
       </div>
-      <div class="flex justify-end gap-2 shrink-0 pt-1">
-        <button id="closeImageExportBtn2" class="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium">關閉</button>
-        <a id="downloadExportedImageLink" href="#" download="meeting_record.png" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition">
+      <div class="flex flex-wrap justify-end gap-2 shrink-0 pt-1">
+        <button id="closeImageExportBtn2" type="button" class="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium">關閉</button>
+        <button id="shareExportedImageBtn" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition">
+          <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+          <span>儲存至相簿 / 分享</span>
+        </button>
+        <button id="downloadExportedImageBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer transition">
           <i data-lucide="download" class="w-3.5 h-3.5"></i>
           <span>下載圖片 (.png)</span>
-        </a>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Download Success Confirmation Dialog -->
+  <div id="downloadSuccessModal" class="fixed inset-0 bg-slate-900/45 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl text-center space-y-3">
+      <div class="w-12 h-12 rounded-full bg-teal-50 border border-teal-200 flex items-center justify-center mx-auto text-teal-600">
+        <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+      </div>
+      <h3 id="downloadSuccessTitle" class="text-base font-bold text-slate-900">成功下載！</h3>
+      <p id="downloadSuccessMsg" class="text-xs text-slate-600 leading-relaxed">檔案已成功下載到你嘅裝置。</p>
+      <div class="pt-1">
+        <button id="closeDownloadSuccessBtn" type="button" class="w-full px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition">確定</button>
       </div>
     </div>
   </div>
@@ -795,6 +854,7 @@
       detailTab: 'summary',
       activeSpeakerFilter: 'ALL',
       diarizationMode: 'duo',
+      recordingSource: 'mic', // 'mic' | 'call'
       apiKey: '',
       model: DEFAULT_MODEL,
       cloud: { token: '', gistId: '', autoSync: false, lastSyncedAt: '' }
@@ -812,6 +872,7 @@
     let analyser = null;
     let animationFrameId = null;
     let mediaStream = null;
+    let displayStream = null;
     let recognition = null;
     let autoSyncTimer = null;
     let recordingBookmarks = [];
@@ -1128,6 +1189,7 @@
       updateAiModeBadge();
       updateCloudStatusUI();
       updateDiarizationModeUI();
+      updateRecordingSourceUI();
       renderFilters();
       renderSidebarList();
       renderProjectSelectOptions();
@@ -1381,7 +1443,7 @@
         });
       });
 
-      const turns = Array.isArray(m.transcript) ? m.transcript : [];
+
       document.getElementById('transcriptTurnCount').textContent = turns.length;
       const speakers = [...new Set(turns.map(t => t.speaker))];
 
@@ -1526,6 +1588,7 @@
       const dataArray = new Uint8Array(bufferLength);
       const levelBar = document.getElementById('micLevelBar');
       const levelHint = document.getElementById('micLevelHint');
+      let flatlineStartMs = 0;
 
       const renderFrame = () => {
         if (!isRecording) return;
@@ -1550,9 +1613,23 @@
         ctx.lineTo(w, h / 2);
         ctx.stroke();
 
-        // Update Live Mic Volume Meter
+        // Update Live Mic Volume Meter + Dead-Mic Flatline Watchdog (catches silent iOS music interruptions)
+        const rms = Math.sqrt(sumSq / bufferLength);
+        if (!isPaused && appState.recordingSource === 'mic') {
+          if (rms === 0) {
+            if (!flatlineStartMs) flatlineStartMs = Date.now();
+            else if (Date.now() - flatlineStartMs > 2500) {
+              flatlineStartMs = 0;
+              handleAudioInterruption('偵測到麥克風訊號完全中斷（可能播放了音樂）');
+              return;
+            }
+          } else {
+            flatlineStartMs = 0;
+          }
+        } else {
+          flatlineStartMs = 0;
+        }
         if (levelBar && levelHint) {
-          const rms = Math.sqrt(sumSq / bufferLength);
           const pct = isPaused ? 0 : Math.min(100, Math.round(rms * 420));
           levelBar.style.width = `${pct}%`;
           if (isPaused) levelHint.textContent = '已暫停';
@@ -1603,8 +1680,8 @@
       }
 
       const totalBytes = audioQueue.reduce((sum, x) => sum + (x.size || 0), 0);
-      const usesFileApi = totalBytes > 14 * 1024 * 1024;
-      info.textContent = `已加入 ${audioQueue.length} 段音檔（共 ${formatBytes(totalBytes)}）${usesFileApi ? ' · 將自動啟用 Gemini 大檔雲端上傳' : ''}`;
+      const needsChunking = totalBytes > 13 * 1024 * 1024;
+      info.textContent = `已加入 ${audioQueue.length} 段音檔（共 ${formatBytes(totalBytes)}）${needsChunking ? ' · 將自動壓縮分段並合併分析' : ''}`;
       box.classList.remove('hidden');
 
       list.innerHTML = audioQueue.map((item, idx) => `
@@ -1647,26 +1724,172 @@
       showToast(msg, true);
     }
 
+    let isHandlingInterruption = false;
+
+    async function handleAudioInterruption(reasonText) {
+      if (!isRecording || isHandlingInterruption) return;
+      isHandlingInterruption = true;
+      try {
+        await stopRecording();
+        document.getElementById('recordStatusText').textContent = '音訊中斷，已自動暫停（請手動再開）';
+        document.getElementById('micLevelHint').textContent = '已自動暫停';
+        const banner = document.getElementById('interruptionBanner');
+        const titleEl = document.getElementById('interruptionTitle');
+        if (titleEl && reasonText) titleEl.textContent = `${reasonText}，已自動暫停錄音`;
+        if (banner) banner.classList.remove('hidden');
+        lucide.createIcons();
+        showToast('偵測到音樂／音訊中斷，已自動暫停並保存剛才錄音！', true);
+      } finally {
+        isHandlingInterruption = false;
+      }
+    }
+
+    function updateRecordingSourceUI() {
+      const isCall = appState.recordingSource === 'call';
+      document.getElementById('sourceMicBtn').className = `px-3 py-1 rounded-lg text-xs font-semibold transition inline-flex items-center gap-1.5 ${!isCall ? 'bg-sky-600 text-white' : 'text-slate-600 hover:text-slate-900'}`;
+      document.getElementById('sourceCallBtn').className = `px-3 py-1 rounded-lg text-xs font-semibold transition inline-flex items-center gap-1.5 ${isCall ? 'bg-teal-600 text-white' : 'text-slate-600 hover:text-slate-900'}`;
+      document.getElementById('callModeGuideBox').classList.toggle('hidden', !isCall);
+      document.getElementById('callSourceStatusBadge').classList.toggle('hidden', !isCall);
+
+      const isIosOrNoDisplay = !navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function' || /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+      const iosNotice = document.getElementById('iosCallNotice');
+      if (iosNotice) iosNotice.classList.toggle('hidden', !isIosOrNoDisplay);
+
+      if (!isRecording) {
+        document.getElementById('recordStatusText').textContent = isCall
+          ? '已切換線上會議雙軌模式，撳紅掣揀選會議分頁並勾選分享音訊'
+          : '準備就緒，撳掣開始錄音';
+      }
+    }
+
+    function cleanupAllMediaStreams() {
+      if (mediaStream) {
+        try { mediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        mediaStream = null;
+      }
+      if (displayStream) {
+        try { displayStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        displayStream = null;
+      }
+      if (audioContext && audioContext.state !== 'closed') {
+        try { audioContext.close(); } catch (e) {}
+      }
+      audioContext = null;
+      analyser = null;
+    }
+
     async function startRecording() {
       document.getElementById('analyzeErrorBox').classList.add('hidden');
       const micErrBox = document.getElementById('micErrorBox');
       if (micErrBox) micErrBox.classList.add('hidden');
+      const intBanner = document.getElementById('interruptionBanner');
+      if (intBanner) intBanner.classList.add('hidden');
 
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showMicError('目前預覽視窗或非 HTTPS 網址未開放麥克風權限；請用你嘅 GitHub Pages 網址喺 Chrome/Safari 開啟，或者直接按右邊「上載音檔」。');
-        return;
-      }
-      try {
-        mediaStream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-        });
-      } catch (err) {
-        try {
-          mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        } catch (err2) {
-          showMicError('無法存取麥克風（可能喺預覽框被封鎖或未按「允許」）。請喺獨立瀏覽器分頁開啟網址並允許咪高峰權限，或直接按「上載音檔」匯入 iPhone 語音備忘錄。');
+      cleanupAllMediaStreams();
+      const isCallMode = appState.recordingSource === 'call';
+      let streamToRecord = null;
+
+      if (isCallMode) {
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
+          showMicError('呢部裝置（例如 iPhone/iPad 手機瀏覽器）受系統限制不支援直接截取通話聲音。請改用電腦 Chrome 打開本網址做 Zoom / WhatsApp Web 雙軌錄音，或者匯入錄音檔分析。');
           return;
         }
+        try {
+          displayStream = await navigator.mediaDevices.getDisplayMedia({
+            video: true,
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+          });
+        } catch (err) {
+          showMicError('已取消或未能取得會議分頁音訊。請重新撳紅掣，揀選 Zoom / WhatsApp Web 分頁並勾選「同時分享分頁音訊」。');
+          return;
+        }
+
+        const displayAudioTracks = displayStream.getAudioTracks ? displayStream.getAudioTracks() : [];
+        if (displayAudioTracks.length === 0) {
+          cleanupAllMediaStreams();
+          showMicError('你揀選嘅視窗／分頁未包含音訊！請重新撳紅掣，改揀「Chrome 分頁」（如 WhatsApp Web / Zoom / Meet）並務必勾選左下角「同時分享分頁音訊 (Share tab audio)」。');
+          return;
+        }
+
+        const includeMic = Boolean(document.getElementById('includeMicInCallCheckbox')?.checked);
+        if (includeMic && navigator.mediaDevices.getUserMedia) {
+          try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({
+              audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+            });
+          } catch (micErr) {
+            showToast('未能存取你嘅咪高峰，將只錄取會議對方聲音', true);
+            mediaStream = null;
+          }
+        }
+
+        // Mix display audio (remote participants) + microphone audio (you) via Web Audio API
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          audioContext = new AudioCtx();
+          if (audioContext.state === 'suspended') {
+            try { await audioContext.resume(); } catch (e) {}
+          }
+          const destination = audioContext.createMediaStreamDestination();
+          analyser = audioContext.createAnalyser();
+          analyser.fftSize = 256;
+
+          const remoteOnlyStream = new MediaStream(displayAudioTracks);
+          const remoteSrc = audioContext.createMediaStreamSource(remoteOnlyStream);
+          const remoteGain = audioContext.createGain();
+          remoteGain.gain.value = 1.0;
+          remoteSrc.connect(remoteGain);
+          remoteGain.connect(destination);
+          remoteGain.connect(analyser);
+
+          if (mediaStream && mediaStream.getAudioTracks && mediaStream.getAudioTracks().length > 0) {
+            const micSrc = audioContext.createMediaStreamSource(mediaStream);
+            const micGain = audioContext.createGain();
+            micGain.gain.value = 1.0;
+            micSrc.connect(micGain);
+            micGain.connect(destination);
+            micGain.connect(analyser);
+          }
+
+          streamToRecord = destination.stream;
+        } catch (mixErr) {
+          streamToRecord = new MediaStream(displayAudioTracks);
+        }
+
+        // If user clicks Chrome's native "Stop sharing" button, gracefully stop and save the call recording!
+        const displayVideoTrack = displayStream.getVideoTracks && displayStream.getVideoTracks()[0];
+        if (displayVideoTrack) {
+          displayVideoTrack.addEventListener('ended', () => {
+            if (isRecording) {
+              stopRecording();
+              showToast('已停止分享分頁，線上會議錄音已自動保存！');
+            }
+          });
+        }
+        displayAudioTracks[0].addEventListener('ended', () => {
+          if (isRecording) {
+            stopRecording();
+            showToast('會議音訊已結束，錄音已自動保存！');
+          }
+        });
+      } else {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showMicError('目前預覽視窗或非 HTTPS 網址未開放麥克風權限；請用你嘅 GitHub Pages 網址喺 Chrome/Safari 開啟，或者直接按右邊「上載音檔」。');
+          return;
+        }
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          });
+        } catch (err) {
+          try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          } catch (err2) {
+            showMicError('無法存取麥克風（可能喺預覽框被封鎖或未按「允許」）。請喺獨立瀏覽器分頁開啟網址並允許咪高峰權限，或直接按「上載音檔」匯入 iPhone 語音備忘錄。');
+            return;
+          }
+        }
+        streamToRecord = mediaStream;
       }
 
       audioChunks = [];
@@ -1678,12 +1901,12 @@
       try {
         const recOpts = { audioBitsPerSecond: 32000 };
         if (supportedMime) recOpts.mimeType = supportedMime;
-        mediaRecorder = new MediaRecorder(mediaStream, recOpts);
+        mediaRecorder = new MediaRecorder(streamToRecord, recOpts);
       } catch (err) {
         try {
-          mediaRecorder = supportedMime ? new MediaRecorder(mediaStream, { mimeType: supportedMime }) : new MediaRecorder(mediaStream);
+          mediaRecorder = supportedMime ? new MediaRecorder(streamToRecord, { mimeType: supportedMime }) : new MediaRecorder(streamToRecord);
         } catch (err2) {
-          mediaRecorder = new MediaRecorder(mediaStream);
+          mediaRecorder = new MediaRecorder(streamToRecord);
         }
       }
       recordedMimeType = mediaRecorder.mimeType || supportedMime || 'audio/mp4';
@@ -1696,7 +1919,8 @@
         const chunkType = (audioChunks[0] && audioChunks[0].type) || recordedMimeType || 'audio/mp4';
         recordedMimeType = chunkType.split(';')[0].trim() || 'audio/mp4';
         const blob = new Blob(audioChunks, { type: recordedMimeType });
-        addAudioToQueue(blob, `即時錄音 (${formatTimer(elapsedSeconds)})`, recordedMimeType);
+        const clipLabel = isCallMode ? `線上通話雙軌錄音 (${formatTimer(elapsedSeconds)})` : `即時錄音 (${formatTimer(elapsedSeconds)})`;
+        addAudioToQueue(blob, clipLabel, recordedMimeType);
         if (pendingStopResolve) {
           const r = pendingStopResolve;
           pendingStopResolve = null;
@@ -1704,15 +1928,37 @@
         }
       };
 
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        audioContext = new AudioCtx();
-        const source = audioContext.createMediaStreamSource(mediaStream);
-        analyser = audioContext.createAnalyser();
-        analyser.fftSize = 256;
-        source.connect(analyser);
-      } catch (e) {
-        analyser = null;
+      if (!isCallMode) {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          audioContext = new AudioCtx();
+          const source = audioContext.createMediaStreamSource(mediaStream);
+          analyser = audioContext.createAnalyser();
+          analyser.fftSize = 256;
+          source.connect(analyser);
+
+          audioContext.onstatechange = () => {
+            if (isRecording && !isPaused && audioContext && (audioContext.state === 'interrupted' || audioContext.state === 'suspended')) {
+              handleAudioInterruption('偵測到播放音樂或系統音訊中斷');
+            }
+          };
+        } catch (e) {
+          analyser = null;
+        }
+
+        const audioTrack = mediaStream.getAudioTracks && mediaStream.getAudioTracks()[0];
+        if (audioTrack) {
+          audioTrack.addEventListener('mute', () => {
+            if (isRecording && !isPaused) {
+              handleAudioInterruption('偵測到播放音樂或其他程式佔用咪高峰');
+            }
+          });
+          audioTrack.addEventListener('ended', () => {
+            if (isRecording) {
+              handleAudioInterruption('麥克風連線被系統中斷');
+            }
+          });
+        }
       }
 
       try {
@@ -1735,7 +1981,7 @@
       recordingBookmarks = [];
       renderBookmarksBar();
       document.getElementById('recordBtn').classList.add('pulse-ring');
-      document.getElementById('recordStatusText').textContent = '正在錄音中...';
+      document.getElementById('recordStatusText').textContent = isCallMode ? '正在雙軌錄製線上會議（對方 + 我方）...' : '正在錄音中...';
       document.getElementById('bookmarkBtn').classList.remove('hidden');
       document.getElementById('bookmarkBtn').classList.add('inline-flex');
       document.getElementById('pauseBtn').classList.remove('hidden');
@@ -1796,10 +2042,7 @@
         }
       });
 
-      if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
-      if (audioContext && audioContext.state !== 'closed') {
-        try { audioContext.close(); } catch (e) {}
-      }
+      cleanupAllMediaStreams();
       stopLiveSpeechRecognition();
 
       document.getElementById('micLevelBar').style.width = '0%';
@@ -1904,76 +2147,96 @@
       return extractJsonFromText(textOut);
     }
 
-    async function uploadBlobToGeminiFilesApi(item, index, total, onProgress) {
-      const apiKey = appState.apiKey.trim();
-      const cleanMime = (item.mimeType || 'audio/mp4').split(';')[0].trim() || 'audio/mp4';
-      if (onProgress) onProgress(`正在上傳音檔 ${index + 1}/${total} (${formatBytes(item.size)}) 至 Gemini 雲端...`);
+    // ==================== CLIENT-SIDE 16kHz MONO COMPRESSION & AUTO-CHUNKING (iOS SAFARI CORS-SAFE) ====================
+    function encodePcm16Wav(float32Samples, sampleRate) {
+      const numSamples = float32Samples.length;
+      const buffer = new ArrayBuffer(44 + numSamples * 2);
+      const view = new DataView(buffer);
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + numSamples * 2, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); // PCM
+      view.setUint16(22, 1, true); // Mono
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, numSamples * 2, true);
+      let offset = 44;
+      for (let i = 0; i < numSamples; i++) {
+        let sample = Math.max(-1, Math.min(1, float32Samples[i]));
+        view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+        offset += 2;
+      }
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
 
-      // Step 1: Try resumable upload first, fallback to direct media upload if CORS hides x-goog-upload-url
-      let fileInfo = null;
-      const startRes = await fetch(`https://generativelanguage.googleapis.com/upload/v1beta/files?key=${encodeURIComponent(apiKey)}`, {
-        method: 'POST',
-        headers: {
-          'X-Goog-Upload-Protocol': 'resumable',
-          'X-Goog-Upload-Command': 'start',
-          'X-Goog-Upload-Header-Content-Length': String(item.size),
-          'X-Goog-Upload-Header-Content-Type': cleanMime,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ file: { display_name: item.name || `audio_${index + 1}` } })
-      });
-
-      const uploadUrl = startRes.ok ? startRes.headers.get('x-goog-upload-url') : null;
-      if (uploadUrl) {
-        const upRes = await fetch(uploadUrl, {
-          method: 'POST',
-          headers: {
-            'X-Goog-Upload-Offset': '0',
-            'X-Goog-Upload-Command': 'upload, finalize'
-          },
-          body: item.blob
-        });
-        if (!upRes.ok) {
-          let msg = `上傳失敗 HTTP ${upRes.status}`;
-          try { const j = await upRes.json(); if (j?.error?.message) msg = j.error.message; } catch (e) {}
-          throw new Error(msg);
-        }
-        fileInfo = await upRes.json();
-      } else {
-        // Fallback: single-step binary media upload (works even if browser CORS hides upload header)
-        const mediaRes = await fetch(`https://generativelanguage.googleapis.com/upload/v1beta/files?uploadType=media&key=${encodeURIComponent(apiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': cleanMime },
-          body: item.blob
-        });
-        if (!mediaRes.ok) {
-          let msg = `大檔上傳失敗 HTTP ${mediaRes.status}`;
-          try { const j = await mediaRes.json(); if (j?.error?.message) msg = j.error.message; } catch (e) {}
-          throw new Error(msg);
-        }
-        fileInfo = await mediaRes.json();
+    async function decodeAndSplitAudioItem(item, chunkSeconds = 300) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!AudioCtx || !OfflineCtx) {
+        throw new Error('此瀏覽器不支援自動音檔壓縮分段');
+      }
+      const arrayBuf = await item.blob.arrayBuffer();
+      const ctx = new AudioCtx();
+      let decoded = null;
+      try {
+        decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
+      } finally {
+        try { await ctx.close(); } catch (e) {}
       }
 
-      let fileObj = fileInfo?.file || fileInfo;
-      if (!fileObj || !fileObj.uri) throw new Error('Gemini 雲端未返回檔案連結');
+      // Downsample to 16kHz Mono (crystal clear for Cantonese speech, ~1.92 MB/min -> 5 min = ~9.6 MB WAV)
+      const targetRate = 16000;
+      const totalFrames = Math.max(1, Math.ceil(decoded.duration * targetRate));
+      const offline = new OfflineCtx(1, totalFrames, targetRate);
+      const src = offline.createBufferSource();
+      src.buffer = decoded;
+      src.connect(offline.destination);
+      src.start(0);
+      const rendered = await offline.startRendering();
+      const channelData = rendered.getChannelData(0);
 
-      // Step 2: Poll until file state is ACTIVE (usually 1-4 seconds for audio)
-      let attempts = 0;
-      while (fileObj.state === 'PROCESSING' && attempts < 30) {
-        if (onProgress) onProgress(`Gemini 正在處理音檔 ${index + 1}/${total}...`);
-        await new Promise(r => setTimeout(r, 1500));
-        const checkRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/${fileObj.name}?key=${encodeURIComponent(apiKey)}`);
-        if (checkRes.ok) {
-          fileObj = await checkRes.json();
-        }
-        attempts++;
+      const framesPerChunk = targetRate * chunkSeconds;
+      const chunks = [];
+      for (let start = 0; start < channelData.length; start += framesPerChunk) {
+        const end = Math.min(channelData.length, start + framesPerChunk);
+        const slice = channelData.subarray(start, end);
+        const wavBlob = encodePcm16Wav(slice, targetRate);
+        chunks.push({
+          blob: wavBlob,
+          mimeType: 'audio/wav',
+          size: wavBlob.size,
+          offsetSec: Math.floor(start / targetRate),
+          name: `${item.name} (${formatTimer(Math.floor(start / targetRate))}–${formatTimer(Math.floor(end / targetRate))})`
+        });
       }
-      if (fileObj.state === 'FAILED') throw new Error(`音檔 ${index + 1} 處理失敗，請確認檔案未損壞`);
-      return { mimeType: fileObj.mimeType || cleanMime, fileUri: fileObj.uri };
+      return chunks;
+    }
+
+    async function runGeminiWithFallback(parts) {
+      const primary = appState.model || DEFAULT_MODEL;
+      const tryList = [primary, ...FALLBACK_MODELS.filter(m => m !== primary)];
+      let lastErr = null;
+      for (const modelId of tryList) {
+        try {
+          return await callGeminiEndpoint(modelId, parts);
+        } catch (err) {
+          lastErr = err;
+          const canRetryNext = err.status === 404 || /not found|not supported|deprecated|invalid model/i.test(err.message);
+          if (!canRetryNext) throw err;
+        }
+      }
+      throw lastErr || new Error('所有 Gemini 模型均未能完成分析');
     }
 
     async function callGeminiAnalysis(audios, rawText, mode, expectedSpeakers, speakerHints, onProgress) {
-
       const bookmarkHint = recordingBookmarks.length ? `用戶喺錄音期間特別標記咗以下重點時間點：${recordingBookmarks.join(', ')}，請務必重點整理呢幾個時段講過嘅內容。` : '';
       const modeInstruction = mode === 'solo'
         ? `【單人語音備忘模式】：整段錄音只有 1 位發言人（"Speaker 1"，speakerCount 必須為 1），請按主題分段整理佢講過嘅重點、問題與行動建議。${bookmarkHint}`
@@ -1981,9 +2244,9 @@
           ? `【多人識別模式】：請仔細聆聽音訊入面唔同人嘅聲線音高、語速、語氣與停頓換人位置，準確區分所有不同發言人（預期人數：${expectedSpeakers}）。${speakerHints ? `已知參與者角色/稱呼提示：${speakerHints}（請將對應發言人填入 speakerNames）。` : ''} 每個發言人必須使用一致嘅代號 "Speaker 1", "Speaker 2", "Speaker 3"...。${bookmarkHint}`
           : `【雙人對話模式】：請仔細分辨最多兩位不同發言人（"Speaker 1", "Speaker 2"）；如果整段錄音只有 1 個人講嘢，就只標記為 "Speaker 1" 並設 speakerCount 為 1。${bookmarkHint}`);
 
-      const prompt = `你係一位精通香港廣東話（Cantonese）同中英夾雜對話嘅專業會議紀錄 AI。${modeInstruction}
+      const finalJsonSchemaPrompt = `你係一位精通香港廣東話（Cantonese）同中英夾雜對話嘅專業會議紀錄 AI。${modeInstruction}
 
-請嚴格按照真實音訊內容轉寫及整理成一份【正式會議紀錄】，必須清楚區分「會上人類真實講過嘅內容」同「你（AI Gemini）額外補充嘅建議」，嚴禁混淆，並以純 JSON 格式回覆（唔好加 markdown code block）：
+請嚴格按照真實音訊／轉寫內容整理成一份【正式會議紀錄】，必須清楚區分「會上人類真實講過嘅內容」同「你（AI Gemini）額外補充嘅建議」，嚴禁混淆，並以純 JSON 格式回覆（唔好加 markdown code block）：
 1. 忠實轉寫廣東話口語與夾雜英文名詞，生成按時間順序嘅 transcript（包含 speaker、time、text）、準確統計 speakerCount 及 speakerNames 對應表。
 2. 撰寫簡潔嘅核心摘要 summary。
 3. 將討論過嘅內容按主題整理成正式嘅「議題紀要」discussionTopics（每個議題包含「heading 標題」同埋「content 詳細內文」，用完整段落清楚交代討論脈絡、各方考量與結論，好似真正會議紀錄一樣）。
@@ -2014,48 +2277,90 @@ JSON 格式如下：
   "transcript": [{"speaker": "Speaker 1", "time": "00:05", "text": "..."}]
 }`;
 
-      const parts = [{ text: prompt }];
-      if (rawText) parts.push({ text: `用戶補充嘅背景關鍵字或草稿（請用嚟輔助辨識專有名詞）：\n${rawText}` });
-
       const audioList = Array.isArray(audios) ? audios : [];
       const totalBytes = audioList.reduce((sum, x) => sum + (x.size || 0), 0);
-      const useFilesApi = totalBytes > 14 * 1024 * 1024;
 
-      if (audioList.length > 1) {
-        parts.push({ text: `注意：以下共有 ${audioList.length} 段按時間順序排列嘅音檔，屬於同一場會議嘅不同部分，請將全部音檔內容連貫整合成一份統一嘅會議紀錄與完整對話。` });
-      }
-
-      for (let i = 0; i < audioList.length; i++) {
-        const item = audioList[i];
-        const cleanMime = (item.mimeType || 'audio/mp4').split(';')[0].trim() || 'audio/mp4';
+      // FAST PATH: Total audio <= 13 MB -> direct single-request inlineData (proven 100% CORS-free on iPhone Safari & Chrome)
+      if (totalBytes <= 13 * 1024 * 1024) {
+        const parts = [{ text: finalJsonSchemaPrompt }];
+        if (rawText) parts.push({ text: `用戶補充嘅背景關鍵字或草稿（請用嚟輔助辨識專有名詞）：\n${rawText}` });
         if (audioList.length > 1) {
-          parts.push({ text: `【會議音檔第 ${i + 1} 段：${item.name}】` });
+          parts.push({ text: `注意：以下共有 ${audioList.length} 段按時間順序排列嘅音檔，屬於同一場會議，請連貫整合成一份統一會議紀錄。` });
         }
-        if (useFilesApi) {
-          const uploaded = await uploadBlobToGeminiFilesApi(item, i, audioList.length, onProgress);
-          parts.push({ fileData: { mimeType: uploaded.mimeType, fileUri: uploaded.fileUri } });
-        } else {
-          if (onProgress) onProgress(`正在讀取音檔 ${i + 1}/${audioList.length}...`);
+        for (let i = 0; i < audioList.length; i++) {
+          const item = audioList[i];
+          const cleanMime = (item.mimeType || 'audio/mp4').split(';')[0].trim() || 'audio/mp4';
+          if (onProgress) onProgress(`正在準備音檔 ${i + 1}/${audioList.length}...`);
           const b64 = await blobToBase64(item.blob);
           parts.push({ inlineData: { mimeType: cleanMime, data: b64 } });
         }
+        if (onProgress) onProgress('AI 正在聆聽語音、分辨發言人並撰寫會議紀錄...');
+        return await runGeminiWithFallback(parts);
       }
-      if (onProgress) onProgress('AI 正在聆聽語音、分辨發言人並撰寫會議紀錄...');
 
-      const primary = appState.model || DEFAULT_MODEL;
-      const tryList = [primary, ...FALLBACK_MODELS.filter(m => m !== primary)];
-      let lastErr = null;
-      for (const modelId of tryList) {
-        try {
-          return await callGeminiEndpoint(modelId, parts);
-        } catch (err) {
-          lastErr = err;
-          // Only fall back to next model if model is not found / unsupported / 404 / 400 model error
-          const canRetryNext = err.status === 404 || /not found|not supported|deprecated|invalid model/i.test(err.message);
-          if (!canRetryNext) throw err;
+      // LARGE / MULTI-FILE PATH (> 13 MB): Compress to 16kHz Mono WAV in 5-min chunks (~9.6 MB each), transcribe each chunk safely via generateContent, then synthesize into ONE unified meeting record!
+      const allChunks = [];
+      for (let i = 0; i < audioList.length; i++) {
+        const item = audioList[i];
+        if (item.size <= 11 * 1024 * 1024) {
+          allChunks.push({ blob: item.blob, mimeType: item.mimeType || 'audio/mp4', size: item.size, offsetSec: 0, name: item.name });
+        } else {
+          if (onProgress) onProgress(`正在將大音檔 ${i + 1}/${audioList.length} 壓縮為高清語音分段...`);
+          const splitChunks = await decodeAndSplitAudioItem(item, 300); // 5 min per chunk (~9.6 MB WAV)
+          allChunks.push(...splitChunks);
         }
       }
-      throw lastErr || new Error('所有 Gemini 模型均未能完成分析');
+
+      // Transcribe each chunk sequentially with speaker consistency
+      const mergedTranscript = [];
+      const chunkNotes = [];
+      let knownSpeakersHint = speakerHints || '';
+
+      for (let c = 0; c < allChunks.length; c++) {
+        const ch = allChunks[c];
+        if (onProgress) onProgress(`AI 正在轉寫分析第 ${c + 1}/${allChunks.length} 段語音...`);
+        const b64 = await blobToBase64(ch.blob);
+        const chunkPrompt = `你係專業香港廣東話會議轉寫 AI。呢段係同一場會議嘅第 ${c + 1}/${allChunks.length} 段音檔（${ch.name}）。${modeInstruction}
+${knownSpeakersHint ? `已知發言人參考：${knownSpeakersHint}。` : ''}
+${rawText ? `專有名詞參考：${rawText}` : ''}
+請只輸出純 JSON（唔好加 markdown code block），忠實轉寫呢段對話及重點：
+{
+  "speakerNames": {"Speaker 1": "發言人 1", "Speaker 2": "發言人 2"},
+  "segmentSummary": "本段討論重點...",
+  "transcript": [{"speaker": "Speaker 1", "time": "00:05", "text": "..."}]
+}`;
+        const chunkRes = await runGeminiWithFallback([
+          { text: chunkPrompt },
+          { inlineData: { mimeType: ch.mimeType, data: b64 } }
+        ]);
+        if (chunkRes?.speakerNames && typeof chunkRes.speakerNames === 'object') {
+          knownSpeakersHint = Object.entries(chunkRes.speakerNames).map(([k, v]) => `${k}=${v}`).join(', ');
+        }
+        if (chunkRes?.segmentSummary) chunkNotes.push(`【第 ${c + 1} 段】${chunkRes.segmentSummary}`);
+        if (Array.isArray(chunkRes?.transcript)) {
+          chunkRes.transcript.forEach(t => {
+            mergedTranscript.push({
+              speaker: t.speaker || 'Speaker 1',
+              time: t.time || formatTimer(ch.offsetSec || 0),
+              text: String(t.text || '')
+            });
+          });
+        }
+      }
+
+      // Final synthesis call (text-only, super fast) to produce the unified formal meeting minutes
+      if (onProgress) onProgress(`正在整合全部 ${allChunks.length} 段內容為正式會議紀錄...`);
+      const fullTranscriptText = mergedTranscript.map(t => `${t.speaker} (${t.time}): ${t.text}`).join('\n');
+      const synthResult = await runGeminiWithFallback([
+        { text: finalJsonSchemaPrompt },
+        { text: `以下是整場會議全部 ${allChunks.length} 段音檔合併後嘅完整逐字對話與分段摘要，請整合為一份連貫完整嘅正式會議紀錄：\n\n分段摘要：\n${chunkNotes.join('\n')}\n\n完整對話：\n${fullTranscriptText}` }
+      ]);
+
+      // Preserve the full verbatim merged transcript if synthesis shortened it
+      if (mergedTranscript.length > (Array.isArray(synthResult?.transcript) ? synthResult.transcript.length : 0)) {
+        synthResult.transcript = mergedTranscript;
+      }
+      return synthResult;
     }
 
     function runLocalSmartAnalysis(rawText, mode, expectedSpeakers, speakerHints) {
@@ -2409,18 +2714,7 @@ JSON 格式如下：
           </div>`
         : '';
 
-      const transcriptHtml = turns.length
-        ? `<div style="margin-top:20px;">
-            <div style="font-size:14px; font-weight:700; color:#0369a1; border-bottom:1.5px solid #e0f2fe; padding-bottom:6px; margin-bottom:10px;">完整發言人對話紀錄 (${turns.length} 句)</div>
-            ${turns.map(t => {
-              const spName = (m.speakerNames && m.speakerNames[t.speaker]) || t.speaker;
-              return `<div style="display:flex; gap:10px; padding:7px 10px; border-bottom:1px solid #f1f5f9; font-size:11.5px; line-height:1.6;">
-                <div style="width:92px; flex-shrink:0; font-weight:700; color:#0369a1;">${escapeHtml(spName)}<div style="font-size:10px; font-weight:400; color:#94a3b8; font-family:monospace;">${escapeHtml(t.time || '00:00')}</div></div>
-                <div style="flex:1; color:#334155;">${escapeHtml(t.text)}</div>
-              </div>`;
-            }).join('')}
-          </div>`
-        : '';
+
 
       wrap.innerHTML = `
         <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #0284c7; padding-bottom:14px; margin-bottom:18px;">
@@ -2449,9 +2743,8 @@ JSON 格式如下：
           ${aiHtml}
         </div>
         ${actionsHtml}
-        ${transcriptHtml}
-        <div style="margin-top:22px; padding-top:10px; border-top:1px solid #e2e8f0; font-size:10px; color:#94a3b8; display:flex; justify-content:space-between;">
-          <span>Generated by MeetFlow AI</span>
+        <div style="margin-top:22px; padding-top:10px; border-top:1px solid #e2e8f0; font-size:10px; color:#94a3b8; display:flex; justify-content:space-between; gap:12px;">
+          <span>MeetFlow AI · 為保障私隱，此匯出版本已自動隱藏逐字對話紀錄</span>
           <span>匯出時間：${new Date().toLocaleString('zh-HK')}</span>
         </div>
       `;
@@ -2478,6 +2771,33 @@ JSON 格式如下：
       }
     }
 
+    let lastExportedImageBlob = null;
+    let lastExportedImageName = 'meeting_record.png';
+    let lastExportedImagePreviewUrl = null;
+
+    function showDownloadSuccessDialog(title, msg) {
+      document.getElementById('downloadSuccessTitle').textContent = title || '成功下載！';
+      document.getElementById('downloadSuccessMsg').textContent = msg || '檔案已成功下載到你嘅裝置。';
+      const modal = document.getElementById('downloadSuccessModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 1500);
+    }
+
     async function exportMeetingAsImage() {
       const m = appState.data.meetings.find(x => x.id === appState.selectedMeetingId);
       if (!m) return;
@@ -2488,18 +2808,34 @@ JSON 格式如下：
       lucide.createIcons();
       try {
         const canvas = await renderMeetingToCanvas(m);
-        const dataUrl = canvas.toDataURL('image/png');
-        const safeName = (m.title || 'meeting_record').replace(/[\\/:*?"<>|]/g, '_') + '.png';
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('未能轉換圖片檔案');
 
-        // Open preview modal (so iPhone users can long-press to save to Photos) AND provide direct download link
-        document.getElementById('exportedImagePreview').src = dataUrl;
-        const dlLink = document.getElementById('downloadExportedImageLink');
-        dlLink.href = dataUrl;
-        dlLink.download = safeName;
+        lastExportedImageBlob = blob;
+        lastExportedImageName = (m.title || 'meeting_record').replace(/[\\/:*?"<>|]/g, '_') + '.png';
+        if (lastExportedImagePreviewUrl) URL.revokeObjectURL(lastExportedImagePreviewUrl);
+        lastExportedImagePreviewUrl = URL.createObjectURL(blob);
+
+        document.getElementById('exportedImagePreview').src = lastExportedImagePreviewUrl;
+
+        // Show native Share / Save-to-Photos button on iOS / supported browsers
+        const shareBtn = document.getElementById('shareExportedImageBtn');
+        try {
+          const testFile = new File([blob], lastExportedImageName, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [testFile] })) {
+            shareBtn.classList.remove('hidden');
+          } else {
+            shareBtn.classList.add('hidden');
+          }
+        } catch (e) {
+          shareBtn.classList.add('hidden');
+        }
+
         const modal = document.getElementById('imageExportModal');
         modal.classList.remove('hidden');
         modal.classList.add('flex');
-        showToast('已生成高清會議紀錄圖片！');
+        lucide.createIcons();
+        showToast('已生成保密版會議紀錄圖片！');
       } catch (err) {
         showToast('匯出圖片失敗：' + err.message, true);
       } finally {
@@ -2557,7 +2893,7 @@ JSON 格式如下：
 
         const safeName = (m.title || 'meeting_record').replace(/[\\/:*?"<>|]/g, '_') + '.pdf';
         pdf.save(safeName);
-        showToast(`已匯出 PDF（共 ${pageIndex} 頁）！`);
+        showDownloadSuccessDialog('PDF 成功下載！', `已下載「${safeName}」（共 ${pageIndex} 頁，已自動隱藏逐字對話紀錄以保障私隱）。`);
       } catch (err) {
         showToast('匯出 PDF 失敗：' + err.message, true);
       } finally {
@@ -2592,6 +2928,8 @@ JSON 格式如下：
           document.getElementById('analyzeErrorBox').classList.add('hidden');
           const micErr = document.getElementById('micErrorBox');
           if (micErr) micErr.classList.add('hidden');
+          const intB = document.getElementById('interruptionBanner');
+          if (intB) intB.classList.add('hidden');
           clearAudioQueue();
           document.getElementById('recordTimer').textContent = '00:00';
           document.getElementById('recordStatusText').textContent = '準備就緒，撳左邊紅色咪掣開始錄音';
@@ -2603,6 +2941,17 @@ JSON 格式如下：
           setTimeout(() => card.classList.remove('ring-2', 'ring-sky-400'), 900);
         }
         showToast(wasOnStudio ? '已重設，請撳紅色咪掣開始新錄音' : '已切換至新錄音畫面');
+      });
+
+      document.getElementById('sourceMicBtn').addEventListener('click', () => {
+        if (isRecording) { showToast('請先停止目前錄音再切換來源', true); return; }
+        appState.recordingSource = 'mic';
+        updateRecordingSourceUI();
+      });
+      document.getElementById('sourceCallBtn').addEventListener('click', () => {
+        if (isRecording) { showToast('請先停止目前錄音再切換來源', true); return; }
+        appState.recordingSource = 'call';
+        updateRecordingSourceUI();
       });
 
       document.getElementById('modeSoloBtn').addEventListener('click', () => {
@@ -2661,6 +3010,16 @@ JSON 格式如下：
       });
       document.getElementById('pauseBtn').addEventListener('click', togglePauseRecording);
       document.getElementById('stopBtn').addEventListener('click', stopRecording);
+      document.getElementById('resumeAfterInterruptBtn').addEventListener('click', () => {
+        if (!isRecording) startRecording();
+      });
+
+      // If user accidentally plays any audio/video preview inside the app while recording, auto-pause recording safely
+      document.addEventListener('play', (e) => {
+        if (isRecording && !isPaused && e.target && (e.target.tagName === 'AUDIO' || e.target.tagName === 'VIDEO')) {
+          handleAudioInterruption('偵測到正在播放音訊');
+        }
+      }, true);
 
       function normalizeAudioMimeType(file) {
         const ext = (file.name || '').split('.').pop().toLowerCase();
@@ -2857,6 +3216,37 @@ JSON 格式如下：
       };
       document.getElementById('closeImageExportBtn').addEventListener('click', closeImgModal);
       document.getElementById('closeImageExportBtn2').addEventListener('click', closeImgModal);
+      document.getElementById('closeDownloadSuccessBtn').addEventListener('click', () => {
+        const dm = document.getElementById('downloadSuccessModal');
+        dm.classList.add('hidden');
+        dm.classList.remove('flex');
+      });
+
+      document.getElementById('downloadExportedImageBtn').addEventListener('click', () => {
+        if (!lastExportedImageBlob) {
+          showToast('尚未生成圖片，請重新按「匯出圖片」', true);
+          return;
+        }
+        triggerBlobDownload(lastExportedImageBlob, lastExportedImageName);
+        closeImgModal();
+        showDownloadSuccessDialog('圖片成功下載！', `已下載「${lastExportedImageName}」（已自動隱藏逐字對話紀錄；如用 iPhone 可於「檔案 → 下載項目」搵返，或用「儲存至相簿 / 分享」直接存落相簿）。`);
+      });
+
+      document.getElementById('shareExportedImageBtn').addEventListener('click', async () => {
+        if (!lastExportedImageBlob) return;
+        try {
+          const file = new File([lastExportedImageBlob], lastExportedImageName, { type: 'image/png' });
+          await navigator.share({ files: [file], title: lastExportedImageName });
+          closeImgModal();
+          showDownloadSuccessDialog('圖片已成功分享／儲存！', `「${lastExportedImageName}」已完成儲存或分享（已自動隱藏逐字對話紀錄）。`);
+        } catch (err) {
+          if (err && err.name !== 'AbortError') {
+            triggerBlobDownload(lastExportedImageBlob, lastExportedImageName);
+            closeImgModal();
+            showDownloadSuccessDialog('圖片成功下載！', `已下載「${lastExportedImageName}」。`);
+          }
+        }
+      });
 
       document.getElementById('exportMdBtn').addEventListener('click', () => {
         const m = appState.data.meetings.find(x => x.id === appState.selectedMeetingId);
