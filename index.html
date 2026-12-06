@@ -13,6 +13,8 @@
   <link rel="manifest" id="appManifest" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -182,7 +184,7 @@
                 <label class="px-3 py-1.5 rounded-xl bg-white hover:bg-sky-50 border border-sky-200 text-slate-700 text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 shadow-2xs transition">
                   <i data-lucide="file-audio" class="w-3.5 h-3.5 text-sky-600"></i>
                   <span>上載音檔</span>
-                  <input id="audioUploadInput" type="file" accept="audio/*,video/webm" class="hidden" />
+                  <input id="audioUploadInput" type="file" accept=".m4a,.mp3,.wav,.aac,.ogg,.flac,.webm,.mp4,.3gp,.amr,audio/*,video/mp4,video/webm" class="hidden" />
                 </label>
               </div>
             </div>
@@ -317,14 +319,22 @@
               <h2 id="detailTitle" class="text-xl font-bold text-slate-900">會議標題</h2>
             </div>
 
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button id="copyMarkdownBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button id="exportPdfBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-2xs transition" title="匯出完整會議紀錄為 PDF">
+                <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+                <span>匯出 PDF</span>
+              </button>
+              <button id="exportImageBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold transition" title="匯出完整會議紀錄為圖片 (PNG)">
+                <i data-lucide="image" class="w-3.5 h-3.5"></i>
+                <span>匯出圖片</span>
+              </button>
+              <button id="copyMarkdownBtn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
                 <i data-lucide="copy" class="w-3.5 h-3.5"></i>
                 <span>複製</span>
               </button>
-              <button id="exportMdBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
+              <button id="exportMdBtn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
                 <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
-                <span>匯出 .md</span>
+                <span>.md</span>
               </button>
               <button id="deleteMeetingBtn" class="p-1.5 rounded-xl border border-slate-200 hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 transition" title="刪除此紀錄">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
@@ -647,6 +657,31 @@
       <div class="flex justify-end gap-2">
         <button id="confirmCancelBtn" class="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium">取消</button>
         <button id="confirmOkBtn" class="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">確認刪除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Image Preview Modal (Great for iPhone Save-to-Photos) -->
+  <div id="imageExportModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-xl flex flex-col max-h-[90dvh] space-y-3">
+      <div class="flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">會議紀錄長圖已生成 (PNG)</h3>
+          <p class="text-[11px] text-slate-500">手機可直接<strong>長按下方圖片</strong>儲存至相簿，或按右下方「下載圖片」。</p>
+        </div>
+        <button id="closeImageExportBtn" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="flex-1 min-h-0 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2">
+        <img id="exportedImagePreview" src="" alt="匯出嘅會議紀錄圖片" class="w-full h-auto rounded-lg shadow-xs" />
+      </div>
+      <div class="flex justify-end gap-2 shrink-0 pt-1">
+        <button id="closeImageExportBtn2" class="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium">關閉</button>
+        <a id="downloadExportedImageLink" href="#" download="meeting_record.png" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>下載圖片 (.png)</span>
+        </a>
       </div>
     </div>
   </div>
@@ -2166,6 +2201,230 @@ JSON 格式如下：
       sendBtn.textContent = '發送追問';
     }
 
+    // ==================== PDF & IMAGE (PNG) EXPORT ENGINE ====================
+    function buildExportReportNode(m) {
+      const proj = appState.data.projects.find(p => p.id === m.projectId);
+      const logoSrc = document.getElementById('appHeaderLogo')?.getAttribute('src') || '';
+      const modeLabel = m.diarizationMode === 'solo' ? '單人備忘模式' : (m.diarizationMode === 'multi' ? '多人識別模式' : '雙人對話模式');
+      const topics = Array.isArray(m.discussionTopics) ? m.discussionTopics : [];
+      const problems = Array.isArray(m.problems) ? m.problems : [];
+      const humanSols = Array.isArray(m.humanSolutions) ? m.humanSolutions : (Array.isArray(m.solutions) ? m.solutions : []);
+      const aiSols = Array.isArray(m.aiSolutions) ? m.aiSolutions : [];
+      const actions = Array.isArray(m.actions) ? m.actions : [];
+      const turns = Array.isArray(m.transcript) ? m.transcript : [];
+
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'position:fixed; left:-9999px; top:0; width:800px; background:#ffffff; color:#0f172a; padding:36px 40px; font-family:Inter,"Noto Sans TC",-apple-system,BlinkMacSystemFont,sans-serif; box-sizing:border-box; z-index:-1;';
+
+      const tagsHtml = (m.tags || []).map(t => `<span style="display:inline-block; padding:2px 8px; border-radius:999px; background:#f1f5f9; color:#334155; font-size:11px; margin-right:6px;">#${escapeHtml(t)}</span>`).join('');
+      const topicsHtml = topics.length
+        ? `<div style="margin-top:20px;">
+            <div style="font-size:14px; font-weight:700; color:#0369a1; border-bottom:1.5px solid #e0f2fe; padding-bottom:6px; margin-bottom:10px;">正式會議討論紀要</div>
+            ${topics.map((tp, i) => `
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px; margin-bottom:10px;">
+                <div style="font-size:13px; font-weight:700; color:#0f172a; margin-bottom:4px;">${escapeHtml(tp.heading || ('議題 ' + (i + 1)))}</div>
+                <div style="font-size:12px; color:#334155; line-height:1.7; white-space:pre-line;">${escapeHtml(tp.content || '')}</div>
+              </div>
+            `).join('')}
+          </div>`
+        : '';
+
+      const problemsHtml = problems.length
+        ? `<div style="margin-top:18px; background:#fff1f2; border:1px solid #fecdd3; border-radius:10px; padding:14px 16px;">
+            <div style="font-size:13px; font-weight:700; color:#9f1239; margin-bottom:8px;">會上討論搵到嘅問題 (Pain Points)</div>
+            <ul style="margin:0; padding-left:18px; font-size:12px; color:#334155; line-height:1.7;">
+              ${problems.map(p => `<li style="margin-bottom:4px;">${escapeHtml(p)}</li>`).join('')}
+            </ul>
+          </div>`
+        : '';
+
+      const humanHtml = `<div style="flex:1; background:#f0fdfa; border:1px solid #99f6e4; border-radius:10px; padding:14px 16px;">
+          <div style="font-size:13px; font-weight:700; color:#115e59; margin-bottom:8px;">會上人類實質提出嘅建議（真人講過）</div>
+          ${humanSols.length
+            ? `<ul style="margin:0; padding-left:18px; font-size:12px; color:#334155; line-height:1.7;">${humanSols.map(x => `<li style="margin-bottom:4px;">${escapeHtml(x)}</li>`).join('')}</ul>`
+            : '<div style="font-size:12px; color:#64748b;">會上暫未明確提出具體方案</div>'}
+        </div>`;
+
+      const aiHtml = `<div style="flex:1; background:#eef2ff; border:1px solid #c7d2fe; border-radius:10px; padding:14px 16px;">
+          <div style="font-size:13px; font-weight:700; color:#3730a3; margin-bottom:8px;">AI Gemini 延伸補充建議（AI 建議）</div>
+          ${aiSols.length
+            ? `<ul style="margin:0; padding-left:18px; font-size:12px; color:#334155; line-height:1.7;">${aiSols.map(x => `<li style="margin-bottom:4px;">${escapeHtml(x)}</li>`).join('')}</ul>`
+            : '<div style="font-size:12px; color:#64748b;">暫無 AI 延伸建議</div>'}
+        </div>`;
+
+      const actionsHtml = actions.length
+        ? `<div style="margin-top:18px;">
+            <div style="font-size:14px; font-weight:700; color:#0369a1; border-bottom:1.5px solid #e0f2fe; padding-bottom:6px; margin-bottom:10px;">跟進事項清單 (Action Items)</div>
+            ${actions.map(a => {
+              const tag = a.source === 'ai'
+                ? '<span style="display:inline-block; padding:1px 6px; border-radius:4px; background:#e0e7ff; color:#3730a3; font-size:10px; font-weight:600; margin-left:6px;">AI 建議</span>'
+                : '<span style="display:inline-block; padding:1px 6px; border-radius:4px; background:#ccfbf1; color:#115e59; font-size:10px; font-weight:600; margin-left:6px;">會上提及</span>';
+              return `<div style="font-size:12px; color:#1e293b; padding:6px 10px; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:6px; line-height:1.6;">
+                <span style="font-weight:700; color:${a.done ? '#0d9488' : '#64748b'}; margin-right:6px;">${a.done ? '☑' : '☐'}</span>
+                <span style="${a.done ? 'text-decoration:line-through; color:#94a3b8;' : ''}">${escapeHtml(a.text)}</span>${tag}
+              </div>`;
+            }).join('')}
+          </div>`
+        : '';
+
+      const transcriptHtml = turns.length
+        ? `<div style="margin-top:20px;">
+            <div style="font-size:14px; font-weight:700; color:#0369a1; border-bottom:1.5px solid #e0f2fe; padding-bottom:6px; margin-bottom:10px;">完整發言人對話紀錄 (${turns.length} 句)</div>
+            ${turns.map(t => {
+              const spName = (m.speakerNames && m.speakerNames[t.speaker]) || t.speaker;
+              return `<div style="display:flex; gap:10px; padding:7px 10px; border-bottom:1px solid #f1f5f9; font-size:11.5px; line-height:1.6;">
+                <div style="width:92px; flex-shrink:0; font-weight:700; color:#0369a1;">${escapeHtml(spName)}<div style="font-size:10px; font-weight:400; color:#94a3b8; font-family:monospace;">${escapeHtml(t.time || '00:00')}</div></div>
+                <div style="flex:1; color:#334155;">${escapeHtml(t.text)}</div>
+              </div>`;
+            }).join('')}
+          </div>`
+        : '';
+
+      wrap.innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #0284c7; padding-bottom:14px; margin-bottom:18px;">
+          <div style="display:flex; align-items:center; gap:12px;">
+            ${logoSrc ? `<img src="${logoSrc}" style="width:42px; height:42px; border-radius:10px; border:1px solid #e0f2fe;" />` : ''}
+            <div>
+              <div style="font-size:11px; font-weight:700; color:#0284c7; letter-spacing:0.5px;">MEETFLOW AI · 會議紀錄報告</div>
+              <div style="font-size:20px; font-weight:800; color:#0f172a; margin-top:2px;">${escapeHtml(m.title || '未命名會議紀錄')}</div>
+            </div>
+          </div>
+          <div style="text-align:right; font-size:11px; color:#64748b; line-height:1.6;">
+            <div>日期：${escapeHtml(m.date || '')}</div>
+            <div>${escapeHtml(m.category || '')} · ${modeLabel} · ${m.speakerCount || 2} 位發言人</div>
+            ${proj ? `<div>打包項目：${escapeHtml(proj.name)}</div>` : ''}
+          </div>
+        </div>
+        ${tagsHtml ? `<div style="margin-bottom:14px;">${tagsHtml}</div>` : ''}
+        <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:14px 16px;">
+          <div style="font-size:13px; font-weight:700; color:#0c4a6e; margin-bottom:6px;">會議核心摘要</div>
+          <div style="font-size:12.5px; color:#1e293b; line-height:1.75;">${escapeHtml(m.summary || '暫無摘要')}</div>
+        </div>
+        ${topicsHtml}
+        ${problemsHtml}
+        <div style="display:flex; gap:14px; margin-top:18px;">
+          ${humanHtml}
+          ${aiHtml}
+        </div>
+        ${actionsHtml}
+        ${transcriptHtml}
+        <div style="margin-top:22px; padding-top:10px; border-top:1px solid #e2e8f0; font-size:10px; color:#94a3b8; display:flex; justify-content:space-between;">
+          <span>Generated by MeetFlow AI</span>
+          <span>匯出時間：${new Date().toLocaleString('zh-HK')}</span>
+        </div>
+      `;
+      document.body.appendChild(wrap);
+      return wrap;
+    }
+
+    async function renderMeetingToCanvas(m) {
+      if (typeof html2canvas !== 'function') {
+        throw new Error('圖片渲染元件尚未載入，請檢查網絡連線後再試');
+      }
+      const node = buildExportReportNode(m);
+      try {
+        await new Promise(r => setTimeout(r, 80));
+        const canvas = await html2canvas(node, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          windowWidth: 800
+        });
+        return canvas;
+      } finally {
+        if (node && node.parentNode) node.parentNode.removeChild(node);
+      }
+    }
+
+    async function exportMeetingAsImage() {
+      const m = appState.data.meetings.find(x => x.id === appState.selectedMeetingId);
+      if (!m) return;
+      const btn = document.getElementById('exportImageBtn');
+      const origHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>生成圖片中...</span>';
+      lucide.createIcons();
+      try {
+        const canvas = await renderMeetingToCanvas(m);
+        const dataUrl = canvas.toDataURL('image/png');
+        const safeName = (m.title || 'meeting_record').replace(/[\\/:*?"<>|]/g, '_') + '.png';
+
+        // Open preview modal (so iPhone users can long-press to save to Photos) AND provide direct download link
+        document.getElementById('exportedImagePreview').src = dataUrl;
+        const dlLink = document.getElementById('downloadExportedImageLink');
+        dlLink.href = dataUrl;
+        dlLink.download = safeName;
+        const modal = document.getElementById('imageExportModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        showToast('已生成高清會議紀錄圖片！');
+      } catch (err) {
+        showToast('匯出圖片失敗：' + err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        lucide.createIcons();
+      }
+    }
+
+    async function exportMeetingAsPdf() {
+      const m = appState.data.meetings.find(x => x.id === appState.selectedMeetingId);
+      if (!m) return;
+      const btn = document.getElementById('exportPdfBtn');
+      const origHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>生成 PDF 中...</span>';
+      lucide.createIcons();
+      try {
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          throw new Error('PDF 元件尚未載入，請檢查網絡連線');
+        }
+        const canvas = await renderMeetingToCanvas(m);
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+        const pageW = pdf.internal.pageSize.getWidth();
+        const pageH = pdf.internal.pageSize.getHeight();
+        const margin = 8;
+        const usableW = pageW - margin * 2;
+        const usableH = pageH - margin * 2;
+
+        // Slice tall canvas cleanly into A4 pages without cutting text horizontally awkwardly
+        const pxPerMm = canvas.width / usableW;
+        const pageHeightPx = Math.floor(usableH * pxPerMm);
+        let offsetY = 0;
+        let pageIndex = 0;
+
+        while (offsetY < canvas.height) {
+          const sliceH = Math.min(pageHeightPx, canvas.height - offsetY);
+          const pageCanvas = document.createElement('canvas');
+          pageCanvas.width = canvas.width;
+          pageCanvas.height = sliceH;
+          const pctx = pageCanvas.getContext('2d');
+          pctx.fillStyle = '#ffffff';
+          pctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+          pctx.drawImage(canvas, 0, offsetY, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+
+          const imgData = pageCanvas.toDataURL('image/jpeg', 0.92);
+          const drawH = sliceH / pxPerMm;
+          if (pageIndex > 0) pdf.addPage();
+          pdf.addImage(imgData, 'JPEG', margin, margin, usableW, drawH);
+
+          offsetY += sliceH;
+          pageIndex++;
+        }
+
+        const safeName = (m.title || 'meeting_record').replace(/[\\/:*?"<>|]/g, '_') + '.pdf';
+        pdf.save(safeName);
+        showToast(`已匯出 PDF（共 ${pageIndex} 頁）！`);
+      } catch (err) {
+        showToast('匯出 PDF 失敗：' + err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        lucide.createIcons();
+      }
+    }
+
     // ==================== EVENT LISTENERS ====================
     function setupEvents() {
       const sidebar = document.getElementById('sidebar');
@@ -2263,13 +2522,34 @@ JSON 格式如下：
       document.getElementById('pauseBtn').addEventListener('click', togglePauseRecording);
       document.getElementById('stopBtn').addEventListener('click', stopRecording);
 
+      function normalizeAudioMimeType(file) {
+        const ext = (file.name || '').split('.').pop().toLowerCase();
+        const extMap = {
+          m4a: 'audio/mp4',
+          mp4: 'audio/mp4',
+          aac: 'audio/aac',
+          mp3: 'audio/mpeg',
+          wav: 'audio/wav',
+          ogg: 'audio/ogg',
+          flac: 'audio/flac',
+          webm: 'audio/webm',
+          amr: 'audio/amr',
+          '3gp': 'audio/3gpp'
+        };
+        const rawType = (file.type || '').split(';')[0].trim().toLowerCase();
+        if (rawType === 'audio/x-m4a' || rawType === 'audio/m4a') return 'audio/mp4';
+        if (extMap[ext]) return extMap[ext];
+        if (rawType && rawType.startsWith('audio/')) return rawType;
+        return 'audio/mp4';
+      }
+
       document.getElementById('audioUploadInput').addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (!file) return;
         document.getElementById('analyzeErrorBox').classList.add('hidden');
         recordedBlob = file;
-        recordedMimeType = file.type || 'audio/mpeg';
-        setAudioPreview(file, `已上載音檔: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`);
+        recordedMimeType = normalizeAudioMimeType(file);
+        setAudioPreview(file, `已上載音檔: ${file.name} (${(file.size / 1024).toFixed(1)} KB · ${recordedMimeType})`);
         e.target.value = '';
         showToast('已載入音檔，請按「AI 分析」');
       });
@@ -2429,6 +2709,16 @@ JSON 格式如下：
         if (!m) return;
         copyTextSafe(buildMarkdown(m), '已複製完整會議紀錄');
       });
+
+      document.getElementById('exportPdfBtn').addEventListener('click', exportMeetingAsPdf);
+      document.getElementById('exportImageBtn').addEventListener('click', exportMeetingAsImage);
+      const closeImgModal = () => {
+        const m = document.getElementById('imageExportModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      };
+      document.getElementById('closeImageExportBtn').addEventListener('click', closeImgModal);
+      document.getElementById('closeImageExportBtn2').addEventListener('click', closeImgModal);
 
       document.getElementById('exportMdBtn').addEventListener('click', () => {
         const m = appState.data.meetings.find(x => x.id === appState.selectedMeetingId);
