@@ -164,7 +164,7 @@
                     </div>
                     <span id="micLevelHint" class="text-[10px] text-slate-400">待命</span>
                   </div>
-                  <p class="text-[10px] text-slate-400 mt-1">單次錄音上限：約 60 分鐘（語音壓縮模式 · 18MB 上限；長會議建議分段錄音）</p>
+                  <p class="text-[10px] text-slate-400 mt-1">已啟用 Gemini Files API：支援超大音檔（最高 2GB / 9.5 小時）及同一會議上載多個音檔合併分析</p>
                 </div>
               </div>
 
@@ -181,10 +181,10 @@
                   <i data-lucide="square" class="w-3.5 h-3.5"></i>
                   <span>完成錄音</span>
                 </button>
-                <label class="px-3 py-1.5 rounded-xl bg-white hover:bg-sky-50 border border-sky-200 text-slate-700 text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 shadow-2xs transition">
+                <label class="px-3 py-1.5 rounded-xl bg-white hover:bg-sky-50 border border-sky-200 text-slate-700 text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 shadow-2xs transition" title="可一次揀選多個音檔，或分次加入同一場會議">
                   <i data-lucide="file-audio" class="w-3.5 h-3.5 text-sky-600"></i>
-                  <span>上載音檔</span>
-                  <input id="audioUploadInput" type="file" accept=".m4a,.mp3,.wav,.aac,.ogg,.flac,.webm,.mp4,.3gp,.amr,audio/*,video/mp4,video/webm" class="hidden" />
+                  <span>上載音檔 (可多選)</span>
+                  <input id="audioUploadInput" type="file" multiple accept=".m4a,.mp3,.wav,.aac,.ogg,.flac,.webm,.mp4,.3gp,.amr,audio/*,video/mp4,video/webm" class="hidden" />
                 </label>
               </div>
             </div>
@@ -195,15 +195,15 @@
             <div id="bookmarksBar" class="hidden mt-2 flex flex-wrap items-center gap-1.5 text-[11px]"></div>
             <div id="micErrorBox" class="hidden mt-2.5 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed"></div>
 
-            <div id="audioPreviewBox" class="hidden mt-3 pt-3 border-t border-sky-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div class="flex items-center gap-2 text-xs text-teal-700 font-medium">
-                <i data-lucide="check-circle-2" class="w-4 h-4 text-teal-600"></i>
-                <span id="audioFileInfo">已準備好錄音檔案</span>
+            <div id="audioPreviewBox" class="hidden mt-3 pt-3 border-t border-sky-200/70 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-xs text-teal-700 font-semibold">
+                  <i data-lucide="check-circle-2" class="w-4 h-4 text-teal-600"></i>
+                  <span id="audioFileInfo">已準備好 1 個音檔</span>
+                </div>
+                <button id="clearAudioBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 text-slate-600 hover:text-rose-600 text-[11px] font-medium shrink-0 transition">全部清除</button>
               </div>
-              <div class="flex items-center gap-2 w-full sm:w-auto">
-                <audio id="audioPlayer" controls class="h-8 flex-1 sm:w-64"></audio>
-                <button id="clearAudioBtn" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 text-slate-600 hover:text-rose-600 text-[11px] font-medium shrink-0 transition">重設</button>
-              </div>
+              <div id="audioQueueList" class="space-y-2"></div>
             </div>
           </div>
 
@@ -802,9 +802,8 @@
 
     let mediaRecorder = null;
     let audioChunks = [];
-    let recordedBlob = null;
     let recordedMimeType = 'audio/webm';
-    let currentAudioUrl = null;
+    let audioQueue = []; // [{ id, blob, name, mimeType, size, url }]
     let isRecording = false;
     let isPaused = false;
     let timerInterval = null;
@@ -1565,15 +1564,77 @@
       renderFrame();
     }
 
-    function setAudioPreview(blob, labelText) {
-      if (currentAudioUrl) {
-        URL.revokeObjectURL(currentAudioUrl);
-        currentAudioUrl = null;
+    function formatBytes(bytes) {
+      if (!bytes) return '0 KB';
+      if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+      return (bytes / 1024).toFixed(1) + ' KB';
+    }
+
+    function addAudioToQueue(blob, name, mimeType) {
+      if (!blob || blob.size < 100) return;
+      const item = {
+        id: 'aud_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        blob,
+        name: name || '錄音片段',
+        mimeType: mimeType || 'audio/mp4',
+        size: blob.size,
+        url: URL.createObjectURL(blob)
+      };
+      audioQueue.push(item);
+      renderAudioQueue();
+    }
+
+    function clearAudioQueue() {
+      audioQueue.forEach(item => { try { URL.revokeObjectURL(item.url); } catch (e) {} });
+      audioQueue = [];
+      renderAudioQueue();
+    }
+
+    function renderAudioQueue() {
+      const box = document.getElementById('audioPreviewBox');
+      const list = document.getElementById('audioQueueList');
+      const info = document.getElementById('audioFileInfo');
+      if (!box || !list || !info) return;
+
+      if (audioQueue.length === 0) {
+        box.classList.add('hidden');
+        list.innerHTML = '';
+        return;
       }
-      currentAudioUrl = URL.createObjectURL(blob);
-      document.getElementById('audioPlayer').src = currentAudioUrl;
-      document.getElementById('audioPreviewBox').classList.remove('hidden');
-      document.getElementById('audioFileInfo').textContent = labelText;
+
+      const totalBytes = audioQueue.reduce((sum, x) => sum + (x.size || 0), 0);
+      const usesFileApi = totalBytes > 14 * 1024 * 1024;
+      info.textContent = `已加入 ${audioQueue.length} 段音檔（共 ${formatBytes(totalBytes)}）${usesFileApi ? ' · 將自動啟用 Gemini 大檔雲端上傳' : ''}`;
+      box.classList.remove('hidden');
+
+      list.innerHTML = audioQueue.map((item, idx) => `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-white/90 border border-sky-100">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-bold shrink-0">音檔 ${idx + 1}</span>
+              <span class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(item.name)}</span>
+              <span class="text-[10px] text-slate-400 shrink-0">(${formatBytes(item.size)})</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <audio src="${item.url}" controls class="h-8 w-52 sm:w-56"></audio>
+            <button type="button" data-remove-audio="${escapeHtml(item.id)}" class="p-1 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition" title="移除此音檔">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('[data-remove-audio]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const aid = btn.getAttribute('data-remove-audio');
+          const found = audioQueue.find(x => x.id === aid);
+          if (found) { try { URL.revokeObjectURL(found.url); } catch (e) {} }
+          audioQueue = audioQueue.filter(x => x.id !== aid);
+          renderAudioQueue();
+        });
+      });
+      lucide.createIcons();
     }
 
     function showMicError(msg) {
@@ -1609,7 +1670,6 @@
       }
 
       audioChunks = [];
-      recordedBlob = null;
       const mimeOptions = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'];
       const supportedMime = (window.MediaRecorder && typeof MediaRecorder.isTypeSupported === 'function')
         ? (mimeOptions.find(m => MediaRecorder.isTypeSupported(m)) || '')
@@ -1634,13 +1694,13 @@
 
       mediaRecorder.onstop = () => {
         const chunkType = (audioChunks[0] && audioChunks[0].type) || recordedMimeType || 'audio/mp4';
-        recordedMimeType = chunkType;
-        recordedBlob = new Blob(audioChunks, { type: chunkType });
-        setAudioPreview(recordedBlob, `已完成錄音 (${formatTimer(elapsedSeconds)} · ${(recordedBlob.size / 1024).toFixed(1)} KB)`);
+        recordedMimeType = chunkType.split(';')[0].trim() || 'audio/mp4';
+        const blob = new Blob(audioChunks, { type: recordedMimeType });
+        addAudioToQueue(blob, `即時錄音 (${formatTimer(elapsedSeconds)})`, recordedMimeType);
         if (pendingStopResolve) {
           const r = pendingStopResolve;
           pendingStopResolve = null;
-          r(recordedBlob);
+          r(blob);
         }
       };
 
@@ -1718,7 +1778,7 @@
     }
 
     function stopRecording() {
-      if (!isRecording) return Promise.resolve(recordedBlob);
+      if (!isRecording) return Promise.resolve(null);
       isRecording = false;
       isPaused = false;
       clearInterval(timerInterval);
@@ -1727,12 +1787,12 @@
       const waitBlob = new Promise((resolve) => {
         if (mediaRecorder && mediaRecorder.state !== 'inactive') {
           pendingStopResolve = resolve;
-          try { mediaRecorder.stop(); } catch (e) { pendingStopResolve = null; resolve(recordedBlob); }
+          try { mediaRecorder.stop(); } catch (e) { pendingStopResolve = null; resolve(null); }
           setTimeout(() => {
-            if (pendingStopResolve) { pendingStopResolve = null; resolve(recordedBlob); }
+            if (pendingStopResolve) { pendingStopResolve = null; resolve(null); }
           }, 1500);
         } else {
-          resolve(recordedBlob);
+          resolve(null);
         }
       });
 
@@ -1844,10 +1904,75 @@
       return extractJsonFromText(textOut);
     }
 
-    async function callGeminiAnalysis(blob, mimeType, rawText, mode, expectedSpeakers, speakerHints) {
-      if (blob && blob.size > 18 * 1024 * 1024) {
-        throw new Error('音檔超過 18MB，請分段錄音或壓縮後再分析');
+    async function uploadBlobToGeminiFilesApi(item, index, total, onProgress) {
+      const apiKey = appState.apiKey.trim();
+      const cleanMime = (item.mimeType || 'audio/mp4').split(';')[0].trim() || 'audio/mp4';
+      if (onProgress) onProgress(`正在上傳音檔 ${index + 1}/${total} (${formatBytes(item.size)}) 至 Gemini 雲端...`);
+
+      // Step 1: Try resumable upload first, fallback to direct media upload if CORS hides x-goog-upload-url
+      let fileInfo = null;
+      const startRes = await fetch(`https://generativelanguage.googleapis.com/upload/v1beta/files?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: {
+          'X-Goog-Upload-Protocol': 'resumable',
+          'X-Goog-Upload-Command': 'start',
+          'X-Goog-Upload-Header-Content-Length': String(item.size),
+          'X-Goog-Upload-Header-Content-Type': cleanMime,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ file: { display_name: item.name || `audio_${index + 1}` } })
+      });
+
+      const uploadUrl = startRes.ok ? startRes.headers.get('x-goog-upload-url') : null;
+      if (uploadUrl) {
+        const upRes = await fetch(uploadUrl, {
+          method: 'POST',
+          headers: {
+            'X-Goog-Upload-Offset': '0',
+            'X-Goog-Upload-Command': 'upload, finalize'
+          },
+          body: item.blob
+        });
+        if (!upRes.ok) {
+          let msg = `上傳失敗 HTTP ${upRes.status}`;
+          try { const j = await upRes.json(); if (j?.error?.message) msg = j.error.message; } catch (e) {}
+          throw new Error(msg);
+        }
+        fileInfo = await upRes.json();
+      } else {
+        // Fallback: single-step binary media upload (works even if browser CORS hides upload header)
+        const mediaRes = await fetch(`https://generativelanguage.googleapis.com/upload/v1beta/files?uploadType=media&key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': cleanMime },
+          body: item.blob
+        });
+        if (!mediaRes.ok) {
+          let msg = `大檔上傳失敗 HTTP ${mediaRes.status}`;
+          try { const j = await mediaRes.json(); if (j?.error?.message) msg = j.error.message; } catch (e) {}
+          throw new Error(msg);
+        }
+        fileInfo = await mediaRes.json();
       }
+
+      let fileObj = fileInfo?.file || fileInfo;
+      if (!fileObj || !fileObj.uri) throw new Error('Gemini 雲端未返回檔案連結');
+
+      // Step 2: Poll until file state is ACTIVE (usually 1-4 seconds for audio)
+      let attempts = 0;
+      while (fileObj.state === 'PROCESSING' && attempts < 30) {
+        if (onProgress) onProgress(`Gemini 正在處理音檔 ${index + 1}/${total}...`);
+        await new Promise(r => setTimeout(r, 1500));
+        const checkRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/${fileObj.name}?key=${encodeURIComponent(apiKey)}`);
+        if (checkRes.ok) {
+          fileObj = await checkRes.json();
+        }
+        attempts++;
+      }
+      if (fileObj.state === 'FAILED') throw new Error(`音檔 ${index + 1} 處理失敗，請確認檔案未損壞`);
+      return { mimeType: fileObj.mimeType || cleanMime, fileUri: fileObj.uri };
+    }
+
+    async function callGeminiAnalysis(audios, rawText, mode, expectedSpeakers, speakerHints, onProgress) {
 
       const bookmarkHint = recordingBookmarks.length ? `用戶喺錄音期間特別標記咗以下重點時間點：${recordingBookmarks.join(', ')}，請務必重點整理呢幾個時段講過嘅內容。` : '';
       const modeInstruction = mode === 'solo'
@@ -1891,11 +2016,31 @@ JSON 格式如下：
 
       const parts = [{ text: prompt }];
       if (rawText) parts.push({ text: `用戶補充嘅背景關鍵字或草稿（請用嚟輔助辨識專有名詞）：\n${rawText}` });
-      if (blob) {
-        const b64 = await blobToBase64(blob);
-        const cleanMime = (mimeType || 'audio/webm').split(';')[0].trim() || 'audio/webm';
-        parts.push({ inlineData: { mimeType: cleanMime, data: b64 } });
+
+      const audioList = Array.isArray(audios) ? audios : [];
+      const totalBytes = audioList.reduce((sum, x) => sum + (x.size || 0), 0);
+      const useFilesApi = totalBytes > 14 * 1024 * 1024;
+
+      if (audioList.length > 1) {
+        parts.push({ text: `注意：以下共有 ${audioList.length} 段按時間順序排列嘅音檔，屬於同一場會議嘅不同部分，請將全部音檔內容連貫整合成一份統一嘅會議紀錄與完整對話。` });
       }
+
+      for (let i = 0; i < audioList.length; i++) {
+        const item = audioList[i];
+        const cleanMime = (item.mimeType || 'audio/mp4').split(';')[0].trim() || 'audio/mp4';
+        if (audioList.length > 1) {
+          parts.push({ text: `【會議音檔第 ${i + 1} 段：${item.name}】` });
+        }
+        if (useFilesApi) {
+          const uploaded = await uploadBlobToGeminiFilesApi(item, i, audioList.length, onProgress);
+          parts.push({ fileData: { mimeType: uploaded.mimeType, fileUri: uploaded.fileUri } });
+        } else {
+          if (onProgress) onProgress(`正在讀取音檔 ${i + 1}/${audioList.length}...`);
+          const b64 = await blobToBase64(item.blob);
+          parts.push({ inlineData: { mimeType: cleanMime, data: b64 } });
+        }
+      }
+      if (onProgress) onProgress('AI 正在聆聽語音、分辨發言人並撰寫會議紀錄...');
 
       const primary = appState.model || DEFAULT_MODEL;
       const tryList = [primary, ...FALLBACK_MODELS.filter(m => m !== primary)];
@@ -1991,9 +2136,6 @@ JSON 格式如下：
       if (isRecording) {
         await stopRecording();
       }
-      if (recordedBlob && recordedBlob.size < 100) {
-        recordedBlob = null;
-      }
       const titleInput = document.getElementById('inputTitle').value.trim();
       const category = document.getElementById('inputCategory').value;
       const projectId = document.getElementById('inputProject').value;
@@ -2002,29 +2144,31 @@ JSON 格式如下：
       const expectedSpeakers = mode === 'solo' ? '1' : (mode === 'duo' ? '2' : document.getElementById('expectedSpeakers').value);
       const speakerHints = mode === 'multi' ? document.getElementById('speakerHintsInput').value.trim() : '';
 
-      if (!recordedBlob && !rawText) {
+      if (audioQueue.length === 0 && !rawText) {
         showToast('請先錄音、上載音檔、輸入對話文字，或按上方示範按鈕', true);
         return;
       }
 
       const hasKey = Boolean(appState.apiKey && appState.apiKey.trim().length > 10);
 
-      // If user recorded audio WITHOUT an API key and WITHOUT transcript text, don't generate a useless dummy note!
-      if (recordedBlob && !hasKey && !rawText) {
-        errDetail.textContent = '你已錄製音檔，但尚未設定 Gemini API Key，瀏覽器無法單靠本地引擎轉寫廣東話語音。';
+      if (audioQueue.length > 0 && !hasKey && !rawText) {
+        errDetail.textContent = '你已加入音檔，但尚未設定 Gemini API Key，瀏覽器無法單靠本地引擎轉寫廣東話語音。';
         errBox.classList.remove('hidden');
         showToast('請先設定 Gemini API Key 以分析語音', true);
         return;
       }
 
       btn.disabled = true;
-      btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>AI 正在分析語音與分辨發言人...</span>';
-      lucide.createIcons();
+      const setBtnProgress = (msg) => {
+        btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>${escapeHtml(msg)}</span>`;
+        lucide.createIcons();
+      };
+      setBtnProgress('準備分析中...');
 
       let result = null;
       try {
         if (hasKey) {
-          result = await callGeminiAnalysis(recordedBlob, recordedMimeType, rawText, mode, expectedSpeakers, speakerHints);
+          result = await callGeminiAnalysis(audioQueue, rawText, mode, expectedSpeakers, speakerHints, setBtnProgress);
         } else {
           await new Promise(r => setTimeout(r, 500));
           result = runLocalSmartAnalysis(rawText, mode, expectedSpeakers, speakerHints);
@@ -2081,9 +2225,7 @@ JSON 格式如下：
 
       document.getElementById('inputTitle').value = '';
       document.getElementById('inputRawText').value = '';
-      recordedBlob = null;
-      if (currentAudioUrl) { URL.revokeObjectURL(currentAudioUrl); currentAudioUrl = null; }
-      document.getElementById('audioPreviewBox').classList.add('hidden');
+      clearAudioQueue();
 
       btn.disabled = false;
       btn.innerHTML = '<i data-lucide="wand-2" class="w-4 h-4"></i><span>AI 分析發言人並生成會議紀錄</span>';
@@ -2450,9 +2592,7 @@ JSON 格式如下：
           document.getElementById('analyzeErrorBox').classList.add('hidden');
           const micErr = document.getElementById('micErrorBox');
           if (micErr) micErr.classList.add('hidden');
-          recordedBlob = null;
-          if (currentAudioUrl) { URL.revokeObjectURL(currentAudioUrl); currentAudioUrl = null; }
-          document.getElementById('audioPreviewBox').classList.add('hidden');
+          clearAudioQueue();
           document.getElementById('recordTimer').textContent = '00:00';
           document.getElementById('recordStatusText').textContent = '準備就緒，撳左邊紅色咪掣開始錄音';
         }
@@ -2544,25 +2684,23 @@ JSON 格式如下：
       }
 
       document.getElementById('audioUploadInput').addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
         document.getElementById('analyzeErrorBox').classList.add('hidden');
-        recordedBlob = file;
-        recordedMimeType = normalizeAudioMimeType(file);
-        setAudioPreview(file, `已上載音檔: ${file.name} (${(file.size / 1024).toFixed(1)} KB · ${recordedMimeType})`);
+        files.forEach(file => {
+          const mime = normalizeAudioMimeType(file);
+          addAudioToQueue(file, file.name, mime);
+        });
         e.target.value = '';
-        showToast('已載入音檔，請按「AI 分析」');
+        showToast(`已加入 ${files.length} 個音檔（目前共 ${audioQueue.length} 段），可繼續加入或按「AI 分析」`);
       });
 
       document.getElementById('clearAudioBtn').addEventListener('click', () => {
-        recordedBlob = null;
-        if (currentAudioUrl) { URL.revokeObjectURL(currentAudioUrl); currentAudioUrl = null; }
-        document.getElementById('audioPlayer').removeAttribute('src');
-        document.getElementById('audioPreviewBox').classList.add('hidden');
+        clearAudioQueue();
         document.getElementById('analyzeErrorBox').classList.add('hidden');
         document.getElementById('recordTimer').textContent = '00:00';
         document.getElementById('recordStatusText').textContent = '準備就緒，撳掣開始錄音';
-        showToast('已清除錄音');
+        showToast('已清除全部音檔');
       });
 
       document.getElementById('loadDemoSoloBtn').addEventListener('click', () => {
