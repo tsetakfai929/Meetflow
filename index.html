@@ -314,15 +314,27 @@
           </div>
 
           <!-- Active Analysis Progress & Stay-in-App Reminder Banner -->
-          <div id="analyzeProgressBanner" class="hidden mt-4 p-3.5 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900 space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2 font-bold text-sky-800">
+          <div id="analyzeProgressBanner" class="hidden mt-4 p-3.5 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 font-bold text-sky-800 min-w-0">
                 <i data-lucide="loader-2" class="w-4 h-4 text-sky-600 animate-spin shrink-0"></i>
-                <span id="analyzeProgressText">正在處理音檔...</span>
+                <span id="analyzeProgressText" class="truncate">正在處理音檔...</span>
               </div>
-              <span id="wakeLockBadge" class="px-2 py-0.5 rounded-full bg-white border border-sky-200 text-[10px] font-semibold text-teal-700 shrink-0">防螢幕休眠</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="wakeLockBadge" class="px-2 py-0.5 rounded-full bg-white border border-sky-200 text-[10px] font-semibold text-teal-700">防螢幕休眠</span>
+                <button id="cancelAnalyzeBtn" type="button" class="px-2.5 py-0.5 rounded-full bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-semibold transition">暫停並保留進度</button>
+              </div>
             </div>
-            <p class="text-[11px] text-sky-700 leading-relaxed">📱 <strong>手機提醒：</strong>iPhone 切換去其他 App 或鎖屏會暫停網頁連線，分析期間請保持喺呢個畫面；系統每完成一段都會<strong>自動暫存進度</strong>，就算意外中斷返嚟再撳分析都會自動接續，唔使由頭來過！</p>
+            <div id="chunkProgressBarWrap" class="hidden space-y-1">
+              <div class="flex justify-between text-[10px] font-semibold text-sky-800">
+                <span id="chunkSavedLabel">已安全暫存：0 / 0 段</span>
+                <span id="chunkPctLabel">0%</span>
+              </div>
+              <div class="w-full h-2 bg-sky-100 rounded-full overflow-hidden">
+                <div id="chunkProgressFill" class="h-full w-0 bg-gradient-to-r from-sky-500 to-teal-500 transition-all duration-300"></div>
+              </div>
+            </div>
+            <p class="text-[11px] text-sky-700 leading-relaxed">遇到模型繁忙時系統會<strong>自動倒數等待流量回落並持續重試</strong>；每完成一段都會即時暫存，絕對唔會一次過無晒！</p>
           </div>
 
           <!-- Visible AI Error / Diagnostic Box (Never hides why AI failed!) -->
@@ -772,6 +784,7 @@
     const GIST_FILENAME = 'meetflow_cloud_sync.json';
     const CHECKPOINT_STORAGE_KEY = 'meetflow_chunk_checkpoint_v1';
     let activeWakeLock = null;
+    let analysisCancelled = false;
     const FALLBACK_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
 
     const SPEAKER_PALETTE = [
@@ -2154,6 +2167,31 @@
       try { localStorage.removeItem(CHECKPOINT_STORAGE_KEY); } catch (e) {}
     }
 
+    function updateChunkProgressUI(doneCount, totalCount) {
+      const wrap = document.getElementById('chunkProgressBarWrap');
+      const label = document.getElementById('chunkSavedLabel');
+      const pctEl = document.getElementById('chunkPctLabel');
+      const fill = document.getElementById('chunkProgressFill');
+      if (!wrap) return;
+      if (!totalCount || totalCount <= 1) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      const pct = Math.min(100, Math.round((doneCount / totalCount) * 100));
+      if (label) label.textContent = `已安全暫存：${doneCount} / ${totalCount} 段`;
+      if (pctEl) pctEl.textContent = `${pct}%`;
+      if (fill) fill.style.width = `${pct}%`;
+    }
+
+    async function waitWithCountdown(totalSec, prefixMsg, onProgress) {
+      for (let left = totalSec; left > 0; left--) {
+        if (analysisCancelled) throw new Error('已手動暫停分析（已完成嘅分段已安全暫存，隨時可以再撳「AI 分析」接續）');
+        if (onProgress) onProgress(`${prefixMsg}（${left} 秒後自動重試）`);
+        await new Promise(r => setTimeout(r, 1000));
+      }
+    }
+
     function blobToBase64(blob) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -2360,28 +2398,69 @@
       return chunks;
     }
 
-    async function runGeminiWithFallback(parts, stepLabel = '') {
+    async function runGeminiWithFallback(parts, stepLabel = '', onProgress = null) {
       const primary = appState.model || DEFAULT_MODEL;
-      const tryList = [primary, ...FALLBACK_MODELS.filter(m => m !== primary)];
+      const activeModels = [primary, ...FALLBACK_MODELS.filter(m => m !== primary)];
+      const invalidModels = new Set();
       let lastErr = null;
-      for (const modelId of tryList) {
-        for (let attempt = 1; attempt <= 2; attempt++) {
+      const roundWaitSeconds = [8, 12, 18, 25, 35, 45, 60, 60, 60, 60]; // Patiently waits out demand spikes!
+
+      for (let round = 1; round <= 10; round++) {
+        if (analysisCancelled) throw new Error('已手動暫停分析（已完成嘅分段已安全暫存，隨時可以再撳「AI 分析」接續）');
+        let triedAny = false;
+
+        for (let mIdx = 0; mIdx < activeModels.length; mIdx++) {
+          const modelId = activeModels[mIdx];
+          if (invalidModels.has(modelId)) continue;
+          if (analysisCancelled) throw new Error('已手動暫停分析（已完成嘅分段已安全暫存，隨時可以再撳「AI 分析」接續）');
+          triedAny = true;
+
           try {
+            if (round > 1 && onProgress) {
+              onProgress(`${stepLabel ? stepLabel + ' · ' : ''}第 ${round} 輪自動重試（使用 ${modelId}）...`);
+            }
             return await callGeminiEndpoint(modelId, parts);
           } catch (err) {
             lastErr = err;
-            const isTransient = !err.status || err.status === 429 || err.status >= 500 || /load failed|failed to fetch|network/i.test(err.message);
-            if (isTransient && attempt < 2) {
-              await new Promise(r => setTimeout(r, err.status === 429 ? 4000 : 1800));
+            const isModelInvalid = err.status === 404 || /not found|not supported|deprecated|invalid model/i.test(err.message);
+            const isAuthError = err.status === 401 || err.status === 403 || /api key not valid|permission denied/i.test(err.message);
+            const isOverloaded = err.status === 503 || err.status === 429 || err.status >= 500 || /high demand|overloaded|unavailable|resource exhausted|quota|load failed|failed to fetch|network/i.test(err.message);
+
+            if (isAuthError) {
+              throw new Error(stepLabel ? `【${stepLabel}】${err.message}` : err.message);
+            }
+            if (isModelInvalid) {
+              invalidModels.add(modelId);
               continue;
             }
-            const canRetryNext = err.status === 404 || /not found|not supported|deprecated|invalid model/i.test(err.message);
-            if (canRetryNext) break;
+            if (isOverloaded) {
+              // Brief pause before trying next fallback model in this round
+              if (mIdx < activeModels.length - 1) {
+                const nextM = activeModels[mIdx + 1];
+                if (!invalidModels.has(nextM) && onProgress) {
+                  onProgress(`${stepLabel ? stepLabel + ' · ' : ''}${modelId} 繁忙，自動改試 ${nextM}...`);
+                }
+                await new Promise(r => setTimeout(r, 1500));
+              }
+              continue;
+            }
             throw new Error(stepLabel ? `【${stepLabel}】${err.message}` : err.message);
           }
         }
+
+        if (!triedAny) break;
+
+        // All models busy in this round -> patiently wait for traffic to drop with live countdown!
+        if (round < 10) {
+          const waitSec = roundWaitSeconds[round - 1] || 45;
+          await waitWithCountdown(
+            waitSec,
+            `${stepLabel ? stepLabel + ' · ' : ''}伺服器流量高峰，等待流量回落中（第 ${round}/10 輪）`,
+            onProgress
+          );
+        }
       }
-      const finalMsg = lastErr ? lastErr.message : '所有 Gemini 模型均未能完成分析';
+      const finalMsg = lastErr ? lastErr.message : '所有 Gemini 模型均持續繁忙，請稍後再按「AI 分析」接續暫存進度';
       throw new Error(stepLabel ? `【${stepLabel}】${finalMsg}` : finalMsg);
     }
 
@@ -2444,7 +2523,7 @@ JSON 格式如下：
           parts.push({ inlineData: { mimeType: cleanMime, data: b64 } });
         }
         if (onProgress) onProgress('AI 正在聆聽語音、分辨發言人並撰寫會議紀錄...');
-        return await runGeminiWithFallback(parts);
+        return await runGeminiWithFallback(parts, "語音分析", onProgress);
       }
 
       // LARGE / MULTI-FILE PATH (> 13 MB): Compress to 16kHz Mono WAV in 5-min chunks (~9.6 MB each), transcribe each chunk safely via generateContent, then synthesize into ONE unified meeting record!
@@ -2468,11 +2547,13 @@ JSON 格式如下：
       let knownSpeakersHint = (existingCp && existingCp.knownSpeakersHint) ? existingCp.knownSpeakersHint : (speakerHints || '');
       const startChunkIdx = existingCp ? (existingCp.completedChunks || 0) : 0;
 
+      updateChunkProgressUI(startChunkIdx, allChunks.length);
       if (startChunkIdx > 0 && startChunkIdx < allChunks.length) {
-        showToast(`已自動接續上次進度：從第 ${startChunkIdx + 1}/${allChunks.length} 段繼續！`);
+        showToast(`已自動接續上次暫存進度：保留前 ${startChunkIdx} 段，從第 ${startChunkIdx + 1}/${allChunks.length} 段繼續！`);
       }
 
       for (let c = startChunkIdx; c < allChunks.length; c++) {
+        if (analysisCancelled) throw new Error('已手動暫停分析（已完成嘅分段已安全暫存，隨時可以再撳「AI 分析」接續）');
         const ch = allChunks[c];
         if (onProgress) onProgress(`AI 正在轉寫分析第 ${c + 1}/${allChunks.length} 段語音（每段自動存檔）...`);
         const b64 = await blobToBase64(ch.blob);
@@ -2488,7 +2569,7 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
         const chunkRes = await runGeminiWithFallback([
           { text: chunkPrompt },
           { inlineData: { mimeType: ch.mimeType, data: b64 } }
-        ], `第 ${c + 1}/${allChunks.length} 段語音轉寫 (${formatBytes(ch.size)})`);
+        ], `第 ${c + 1}/${allChunks.length} 段語音轉寫 (${formatBytes(ch.size)})`, onProgress);
         saveChunkCheckpoint({
           fingerprint,
           completedChunks: c + 1,
@@ -2496,6 +2577,7 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
           chunkNotes,
           knownSpeakersHint
         });
+        updateChunkProgressUI(c + 1, allChunks.length);
         if (c < allChunks.length - 1) {
           await new Promise(r => setTimeout(r, 1200));
         }
@@ -2525,7 +2607,7 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
       const synthResult = await runGeminiWithFallback([
         { text: synthPromptNoTranscript },
         { text: `以下是整場會議全部 ${allChunks.length} 段音檔合併後嘅完整逐字對話與分段摘要，請整合為一份連貫完整嘅正式會議紀錄：\n\n分段摘要：\n${chunkNotes.join('\n')}\n\n完整對話：\n${fullTranscriptText}` }
-      ], '最終會議紀錄整合');
+      ], '最終會議紀錄整合', onProgress);
 
       synthResult.transcript = mergedTranscript;
       clearChunkCheckpoint();
@@ -2632,6 +2714,8 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
         return;
       }
 
+      analysisCancelled = false;
+      updateChunkProgressUI(0, 0);
       btn.disabled = true;
       const progressBanner = document.getElementById('analyzeProgressBanner');
       const progressTextEl = document.getElementById('analyzeProgressText');
@@ -3306,6 +3390,10 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
       });
 
       document.getElementById('analyzeBtn').addEventListener('click', analyzeMeeting);
+      document.getElementById('cancelAnalyzeBtn').addEventListener('click', () => {
+        analysisCancelled = true;
+        showToast('正在暫停，已完成嘅分段進度會全部保留！');
+      });
 
       document.querySelectorAll('.detail-tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
