@@ -313,6 +313,18 @@
             <textarea id="inputRawText" rows="3" placeholder="有錄音時呢度可以留空，或者寫低幾個會議常出現嘅專有名詞（例如：Invisalign, ClinCheck, IPR），AI 聽音檔時會分辨得準好多！" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-400 leading-relaxed"></textarea>
           </div>
 
+          <!-- Active Analysis Progress & Stay-in-App Reminder Banner -->
+          <div id="analyzeProgressBanner" class="hidden mt-4 p-3.5 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 font-bold text-sky-800">
+                <i data-lucide="loader-2" class="w-4 h-4 text-sky-600 animate-spin shrink-0"></i>
+                <span id="analyzeProgressText">正在處理音檔...</span>
+              </div>
+              <span id="wakeLockBadge" class="px-2 py-0.5 rounded-full bg-white border border-sky-200 text-[10px] font-semibold text-teal-700 shrink-0">防螢幕休眠</span>
+            </div>
+            <p class="text-[11px] text-sky-700 leading-relaxed">📱 <strong>手機提醒：</strong>iPhone 切換去其他 App 或鎖屏會暫停網頁連線，分析期間請保持喺呢個畫面；系統每完成一段都會<strong>自動暫存進度</strong>，就算意外中斷返嚟再撳分析都會自動接續，唔使由頭來過！</p>
+          </div>
+
           <!-- Visible AI Error / Diagnostic Box (Never hides why AI failed!) -->
           <div id="analyzeErrorBox" class="hidden mt-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1.5">
             <div class="flex items-center gap-1.5 font-bold text-rose-800">
@@ -758,6 +770,8 @@
     const CLOUD_STORAGE_KEY = 'meetflow_cloud_config_v1';
     const DEFAULT_MODEL = 'gemini-4-hydrogen';
     const GIST_FILENAME = 'meetflow_cloud_sync.json';
+    const CHECKPOINT_STORAGE_KEY = 'meetflow_chunk_checkpoint_v1';
+    let activeWakeLock = null;
     const FALLBACK_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
 
     const SPEAKER_PALETTE = [
@@ -1989,6 +2003,7 @@
       document.getElementById('stopBtn').classList.remove('hidden');
       document.getElementById('stopBtn').classList.add('inline-flex');
 
+      acquireWakeLock();
       drawLiveWaveform();
       startLiveSpeechRecognition();
     }
@@ -2043,6 +2058,7 @@
       });
 
       cleanupAllMediaStreams();
+      releaseWakeLock();
       stopLiveSpeechRecognition();
 
       document.getElementById('micLevelBar').style.width = '0%';
@@ -2101,6 +2117,43 @@
     }
 
     // ==================== AI ANALYSIS (GEMINI + AUTO FALLBACK + CANTONESE TUNING) ====================
+    async function acquireWakeLock() {
+      try {
+        if (navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+          activeWakeLock = await navigator.wakeLock.request('screen');
+          const b = document.getElementById('wakeLockBadge');
+          if (b) b.textContent = '已鎖定螢幕常亮 ✓';
+        }
+      } catch (e) {}
+    }
+
+    async function releaseWakeLock() {
+      try {
+        if (activeWakeLock) {
+          await activeWakeLock.release();
+          activeWakeLock = null;
+        }
+      } catch (e) {}
+    }
+
+    function loadChunkCheckpoint(fingerprint) {
+      try {
+        const raw = localStorage.getItem(CHECKPOINT_STORAGE_KEY);
+        if (!raw) return null;
+        const cp = JSON.parse(raw);
+        if (cp && cp.fingerprint === fingerprint && Array.isArray(cp.mergedTranscript)) return cp;
+      } catch (e) {}
+      return null;
+    }
+
+    function saveChunkCheckpoint(cp) {
+      try { localStorage.setItem(CHECKPOINT_STORAGE_KEY, JSON.stringify(cp)); } catch (e) {}
+    }
+
+    function clearChunkCheckpoint() {
+      try { localStorage.removeItem(CHECKPOINT_STORAGE_KEY); } catch (e) {}
+    }
+
     function blobToBase64(blob) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -2407,14 +2460,21 @@ JSON 格式如下：
         }
       }
 
-      // Transcribe each chunk sequentially with speaker consistency
-      const mergedTranscript = [];
-      const chunkNotes = [];
-      let knownSpeakersHint = speakerHints || '';
+      // Checkpoint Resume: if user previously got interrupted mid-analysis, resume from last completed chunk!
+      const fingerprint = audioList.map(x => `${x.name}:${x.size}`).join('|') + `|n=${allChunks.length}`;
+      const existingCp = loadChunkCheckpoint(fingerprint);
+      const mergedTranscript = existingCp ? existingCp.mergedTranscript : [];
+      const chunkNotes = existingCp ? existingCp.chunkNotes : [];
+      let knownSpeakersHint = (existingCp && existingCp.knownSpeakersHint) ? existingCp.knownSpeakersHint : (speakerHints || '');
+      const startChunkIdx = existingCp ? (existingCp.completedChunks || 0) : 0;
 
-      for (let c = 0; c < allChunks.length; c++) {
+      if (startChunkIdx > 0 && startChunkIdx < allChunks.length) {
+        showToast(`已自動接續上次進度：從第 ${startChunkIdx + 1}/${allChunks.length} 段繼續！`);
+      }
+
+      for (let c = startChunkIdx; c < allChunks.length; c++) {
         const ch = allChunks[c];
-        if (onProgress) onProgress(`AI 正在轉寫分析第 ${c + 1}/${allChunks.length} 段語音...`);
+        if (onProgress) onProgress(`AI 正在轉寫分析第 ${c + 1}/${allChunks.length} 段語音（每段自動存檔）...`);
         const b64 = await blobToBase64(ch.blob);
         const chunkPrompt = `你係專業香港廣東話會議轉寫 AI。呢段係同一場會議嘅第 ${c + 1}/${allChunks.length} 段音檔（${ch.name}）。${modeInstruction}
 ${knownSpeakersHint ? `已知發言人參考：${knownSpeakersHint}。` : ''}
@@ -2429,8 +2489,15 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
           { text: chunkPrompt },
           { inlineData: { mimeType: ch.mimeType, data: b64 } }
         ], `第 ${c + 1}/${allChunks.length} 段語音轉寫 (${formatBytes(ch.size)})`);
+        saveChunkCheckpoint({
+          fingerprint,
+          completedChunks: c + 1,
+          mergedTranscript,
+          chunkNotes,
+          knownSpeakersHint
+        });
         if (c < allChunks.length - 1) {
-          await new Promise(r => setTimeout(r, 1200)); // Gentle pacing for Gemini Free Tier RPM
+          await new Promise(r => setTimeout(r, 1200));
         }
         if (chunkRes?.speakerNames && typeof chunkRes.speakerNames === 'object') {
           knownSpeakersHint = Object.entries(chunkRes.speakerNames).map(([k, v]) => `${k}=${v}`).join(', ');
@@ -2461,6 +2528,7 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
       ], '最終會議紀錄整合');
 
       synthResult.transcript = mergedTranscript;
+      clearChunkCheckpoint();
       return synthResult;
     }
 
@@ -2565,8 +2633,13 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
       }
 
       btn.disabled = true;
+      const progressBanner = document.getElementById('analyzeProgressBanner');
+      const progressTextEl = document.getElementById('analyzeProgressText');
+      if (progressBanner) progressBanner.classList.remove('hidden');
+      acquireWakeLock();
       const setBtnProgress = (msg) => {
         btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>${escapeHtml(msg)}</span>`;
+        if (progressTextEl) progressTextEl.textContent = msg;
         lucide.createIcons();
       };
       setBtnProgress('準備分析中...');
@@ -2580,15 +2653,18 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
           result = runLocalSmartAnalysis(rawText, mode, expectedSpeakers, speakerHints);
         }
       } catch (err) {
-        // Keep recorded audio intact and show clear error diagnostics!
+        if (progressBanner) progressBanner.classList.add('hidden');
+        releaseWakeLock();
         errDetail.textContent = err.message || '未知錯誤';
         errBox.classList.remove('hidden');
         btn.disabled = false;
         btn.innerHTML = '<i data-lucide="wand-2" class="w-4 h-4"></i><span>AI 分析發言人並生成會議紀錄</span>';
         lucide.createIcons();
-        showToast('AI 分析失敗，請查看畫面上嘅錯誤原因', true);
+        showToast('分析中斷（已完成分段已自動暫存，留喺畫面再撳即可接續）', true);
         return;
       }
+      if (progressBanner) progressBanner.classList.add('hidden');
+      releaseWakeLock();
 
       const transcript = Array.isArray(result?.transcript) ? result.transcript : [];
       const uniqueSp = [...new Set(transcript.map(t => t.speaker).filter(Boolean))];
