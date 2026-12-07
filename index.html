@@ -39,6 +39,15 @@
     .soft-recorder-bg {
       background: linear-gradient(135deg, #f0f9ff 0%, #ffffff 48%, #f0fdfa 100%);
     }
+    /* Prevent iOS Safari / Chrome auto-zoom when tapping inputs, textareas, or selects */
+    html, body {
+      touch-action: manipulation;
+    }
+    @media (max-width: 768px) {
+      input, textarea, select {
+        font-size: 16px !important;
+      }
+    }
   </style>
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden bg-[#f4f9fc]">
@@ -518,14 +527,20 @@
           <div id="detailTranscriptList" class="space-y-2.5"></div>
         </div>
 
-        <!-- Tab Panel 3: Tinrec-style AI Q&A on this Meeting -->
+        <!-- Tab Panel 3: Tinrec-style AI Q&A + Live Record Co-Editing -->
         <div id="panelAskAi" class="hidden bg-white rounded-2xl border border-sky-100 p-5 shadow-xs space-y-4">
-          <div>
-            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <i data-lucide="sparkles" class="w-4 h-4 text-sky-600"></i>
-              <span>AI 對話追問（參考 Tinrec 體驗）</span>
-            </h3>
-            <p class="text-xs text-slate-500 mt-0.5">直接針對呢次錄音內容向 AI 提問、抽重點，或者一鍵將會議紀錄改寫成 WhatsApp / 電郵跟進訊息。</p>
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="sparkles" class="w-4 h-4 text-sky-600"></i>
+                <span>AI 對話追問與紀錄修訂</span>
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">向 AI 追問、修正細節或索取進一步建議後，可直接一鍵加入會議紀錄，或叫 AI 根據全部對答重新更新整份會議紀錄。</p>
+            </div>
+            <button id="applyQaToRecordBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs shrink-0 transition" title="根據你同 AI 嘅全部對答，自動修改並更新整份會議紀錄">
+              <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+              <span>根據對答更新會議紀錄</span>
+            </button>
           </div>
           <div class="flex flex-wrap gap-1.5" id="qaQuickPrompts">
             <button type="button" data-qa-prompt="幫我將呢次會議嘅決定同跟進事項，寫成一段簡短禮貌嘅 WhatsApp 團隊跟進訊息。" class="qa-chip px-2.5 py-1 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-medium transition">寫成 WhatsApp 跟進訊息</button>
@@ -2810,15 +2825,172 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
       if (!list) return;
       const history = Array.isArray(m.qaHistory) ? m.qaHistory : [];
       if (history.length === 0) {
-        list.innerHTML = '<div class="text-xs text-slate-400 bg-sky-50/40 border border-sky-100 rounded-xl p-3">未有追問紀錄。你可以撳上方快捷按鈕，或者直接輸入問題向 AI 查詢呢次會議內容。</div>';
+        list.innerHTML = '<div class="text-xs text-slate-400 bg-sky-50/40 border border-sky-100 rounded-xl p-3">未有追問紀錄。你可以撳上方快捷按鈕，或者直接輸入問題（例如要求補充風險分析、修正名字或細節），之後可以一鍵將 AI 答案加返入會議紀錄！</div>';
         return;
       }
-      list.innerHTML = history.map(item => `
-        <div class="flex ${item.role === 'user' ? 'justify-end' : 'justify-start'}">
-          <div class="max-w-[88%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap ${item.role === 'user' ? 'bg-sky-600 text-white' : 'bg-sky-50/70 border border-sky-100 text-slate-800'}">${escapeHtml(item.text)}</div>
-        </div>
-      `).join('');
+      list.innerHTML = history.map((item, idx) => {
+        if (item.role === 'user') {
+          return `<div class="flex justify-end">
+            <div class="max-w-[88%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap bg-sky-600 text-white">${escapeHtml(item.text)}</div>
+          </div>`;
+        }
+        return `<div class="flex flex-col items-start gap-1.5">
+          <div class="max-w-[92%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap bg-sky-50/75 border border-sky-100 text-slate-800">${escapeHtml(item.text)}</div>
+          <div class="flex flex-wrap items-center gap-1.5 pl-1">
+            <button type="button" data-qa-add-ai="${idx}" class="px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-semibold transition">+ 加入 AI 建議</button>
+            <button type="button" data-qa-add-action="${idx}" class="px-2 py-0.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-[10px] font-semibold transition">+ 加入跟進事項</button>
+            <button type="button" data-qa-add-topic="${idx}" class="px-2 py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[10px] font-semibold transition">+ 補充到會議紀要</button>
+            <button type="button" data-qa-copy="${idx}" class="px-2 py-0.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-medium transition">複製</button>
+          </div>
+        </div>`;
+      }).join('');
+
+      // Attach quick-add handlers for each AI reply
+      list.querySelectorAll('[data-qa-add-ai]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.getAttribute('data-qa-add-ai'));
+          const reply = history[i]?.text;
+          if (!reply) return;
+          if (!Array.isArray(m.aiSolutions)) m.aiSolutions = [];
+          m.aiSolutions.push(reply);
+          m.updatedAt = new Date().toISOString();
+          saveState();
+          renderMeetingDetail(m.id);
+          showToast('✓ 已加入「AI Gemini 延伸補充建議」');
+        });
+      });
+
+      list.querySelectorAll('[data-qa-add-action]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.getAttribute('data-qa-add-action'));
+          const reply = history[i]?.text;
+          if (!reply) return;
+          if (!Array.isArray(m.actions)) m.actions = [];
+          const cleanLine = reply.replace(/\n+/g, ' ').trim();
+          m.actions.push({ id: 'act_' + Date.now(), text: cleanLine, source: 'ai', done: false });
+          m.updatedAt = new Date().toISOString();
+          saveState();
+          renderMeetingDetail(m.id);
+          showToast('✓ 已加入「跟進事項清單」');
+        });
+      });
+
+      list.querySelectorAll('[data-qa-add-topic]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.getAttribute('data-qa-add-topic'));
+          const reply = history[i]?.text;
+          const prevQ = (i > 0 && history[i - 1]?.role === 'user') ? history[i - 1].text : '追問延伸分析';
+          if (!reply) return;
+          if (!Array.isArray(m.discussionTopics)) m.discussionTopics = [];
+          m.discussionTopics.push({
+            heading: `補充紀要：${prevQ.slice(0, 26)}${prevQ.length > 26 ? '...' : ''}`,
+            content: reply
+          });
+          m.updatedAt = new Date().toISOString();
+          saveState();
+          renderMeetingDetail(m.id);
+          showToast('✓ 已補充至「正式會議討論紀要」');
+        });
+      });
+
+      list.querySelectorAll('[data-qa-copy]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.getAttribute('data-qa-copy'));
+          if (history[i]?.text) copyTextSafe(history[i].text, '已複製 AI 回覆內容');
+        });
+      });
+
       list.scrollTop = list.scrollHeight;
+    }
+
+    async function applyQaToMeetingRecord() {
+      const m = appState.data.meetings.find(x => x.id === appState.selectedMeetingId);
+      if (!m) return;
+      const history = Array.isArray(m.qaHistory) ? m.qaHistory : [];
+      if (history.length === 0) {
+        showToast('請先喺下面向 AI 提問或提出修改要求，再按更新紀錄', true);
+        return;
+      }
+
+      const btn = document.getElementById('applyQaToRecordBtn');
+      const origHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>正在整合修訂會議紀錄...</span>';
+      lucide.createIcons();
+
+      const hasKey = Boolean(appState.apiKey && appState.apiKey.trim().length > 10);
+      try {
+        if (hasKey) {
+          const currentRecordJson = JSON.stringify({
+            title: m.title,
+            summary: m.summary,
+            discussionTopics: m.discussionTopics || [],
+            problems: m.problems || [],
+            humanSolutions: m.humanSolutions || m.solutions || [],
+            aiSolutions: m.aiSolutions || [],
+            actions: (m.actions || []).map(a => ({ text: a.text, source: a.source || 'human', done: Boolean(a.done) }))
+          }, null, 2);
+
+          const qaText = history.map(h => `${h.role === 'user' ? '用戶追問/指示' : 'AI 回覆'}：${h.text}`).join('\n\n');
+
+          const revisePrompt = `你係專業廣東話會議紀錄修訂助手。用戶剛才針對以下「現有會議紀錄」進行咗「AI 追問與討論」。
+請根據用戶嘅修正指示及 AI 追問中得出嘅新建議／新分析，**更新並完善整份會議紀錄**，嚴格保留「humanSolutions（會上真人講過）」同「aiSolutions（AI 延伸建議）」嘅區分，並只輸出純 JSON（唔好加 markdown code block）：
+
+現有會議紀錄：
+${currentRecordJson}
+
+剛才嘅 AI 追問對答紀錄：
+${qaText}
+
+請輸出更新後嘅完整 JSON：
+{
+  "title": "更新後標題（如無需改則保留原標題）",
+  "summary": "更新後核心摘要...",
+  "discussionTopics": [{"heading": "一、議題標題", "content": "更新後詳細內文..."}],
+  "problems": ["問題1"],
+  "humanSolutions": ["會上人類實質提出嘅建議"],
+  "aiSolutions": ["包含追問新增嘅 AI Gemini 延伸補充建議"],
+  "actions": [{"text": "跟進事項", "source": "human 或 ai", "done": false}]
+}`;
+          analysisCancelled = false;
+          const updated = await runGeminiWithFallback([{ text: revisePrompt }], '根據追問更新會議紀錄');
+          if (updated && typeof updated === 'object') {
+            if (updated.title) m.title = String(updated.title);
+            if (updated.summary) m.summary = String(updated.summary);
+            if (Array.isArray(updated.discussionTopics)) m.discussionTopics = updated.discussionTopics.filter(tp => tp && (tp.heading || tp.content));
+            if (Array.isArray(updated.problems)) m.problems = updated.problems;
+            if (Array.isArray(updated.humanSolutions)) m.humanSolutions = updated.humanSolutions;
+            if (Array.isArray(updated.aiSolutions)) m.aiSolutions = updated.aiSolutions;
+            if (Array.isArray(updated.actions)) {
+              m.actions = updated.actions.map((a, idx) => ({
+                id: 'act_' + Date.now() + '_' + idx,
+                text: typeof a === 'string' ? a : String(a?.text || ''),
+                source: (typeof a === 'object' && a?.source === 'ai') ? 'ai' : 'human',
+                done: Boolean(typeof a === 'object' && a?.done)
+              })).filter(a => a.text);
+            }
+          }
+        } else {
+          // Local fallback: append the latest AI reply into discussionTopics & aiSolutions
+          const lastAi = [...history].reverse().find(h => h.role === 'ai');
+          if (lastAi) {
+            if (!Array.isArray(m.aiSolutions)) m.aiSolutions = [];
+            if (!m.aiSolutions.includes(lastAi.text)) m.aiSolutions.push(lastAi.text);
+          }
+        }
+
+        m.updatedAt = new Date().toISOString();
+        saveState();
+        appState.detailTab = 'summary';
+        renderAll();
+        showToast('✓ 已根據 AI 追問對答更新整份會議紀錄！');
+      } catch (err) {
+        showToast('自動更新紀錄失敗：' + err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        lucide.createIcons();
+      }
     }
 
     function runLocalMeetingQa(m, question) {
@@ -3336,6 +3508,7 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
         showToast('已載入 1 人自測示範，請按「AI 分析」');
       });
 
+      document.getElementById('applyQaToRecordBtn').addEventListener('click', applyQaToMeetingRecord);
       document.getElementById('qaSendBtn').addEventListener('click', () => {
         const inp = document.getElementById('qaInput');
         const q = inp.value.trim();
