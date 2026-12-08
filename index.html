@@ -54,8 +54,9 @@
 
   <header class="h-14 bg-white/95 backdrop-blur border-b border-sky-100 px-3 sm:px-4 flex items-center justify-between shrink-0 z-20">
     <div class="flex items-center gap-2.5">
-      <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-sky-50" title="開啟側邊欄">
-        <i data-lucide="menu" class="w-5 h-5"></i>
+      <button id="mobileMenuBtn" type="button" class="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold shrink-0 transition" title="開啟會議紀錄與項目欄">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <span>紀錄</span>
       </button>
       <div class="flex items-center gap-2.5">
         <img id="appHeaderLogo" src="" alt="MeetFlow AI 牙齒聲波 Logo" class="w-9 h-9 rounded-xl shadow-xs border border-sky-100 bg-sky-50 object-cover" />
@@ -71,12 +72,12 @@
         <i data-lucide="mic" class="w-3.5 h-3.5"></i>
         <span>新錄音</span>
       </button>
-      <button id="cloudSyncBtn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-teal-200 bg-teal-50/70 hover:bg-teal-100/70 text-teal-800 text-xs font-medium transition" title="雲端儲存與跨裝置同步">
-        <i id="cloudStatusIcon" data-lucide="cloud" class="w-3.5 h-3.5 text-teal-600"></i>
+      <button id="cloudSyncBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-teal-200 bg-teal-50/70 hover:bg-teal-100/70 text-teal-800 text-xs font-medium transition" title="雲端儲存與跨裝置同步">
+        <svg id="cloudStatusIcon" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5 text-teal-600 shrink-0"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
         <span id="cloudStatusBadge" class="hidden sm:inline">雲端同步</span>
       </button>
-      <button id="settingsBtn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition" title="AI 模型設定">
-        <i data-lucide="settings" class="w-3.5 h-3.5 text-slate-500"></i>
+      <button id="settingsBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition" title="AI 模型設定">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5 text-slate-500 shrink-0"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span id="aiModeBadge" class="hidden md:inline">未設定 API Key</span>
       </button>
     </div>
@@ -85,7 +86,11 @@
   <div class="flex-1 min-h-0 flex overflow-hidden relative">
     <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/30 z-20 hidden lg:hidden"></div>
 
-    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 w-80 bg-white border-r border-sky-100 flex flex-col z-30 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 w-80 max-w-[85vw] bg-white border-r border-sky-100 flex flex-col z-30 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0 shadow-xl lg:shadow-none">
+      <div class="lg:hidden px-3 pt-3 pb-1 flex items-center justify-between border-b border-slate-100">
+        <span class="text-xs font-bold text-slate-800">會議紀錄與打包項目</span>
+        <button id="mobileCloseSidebarBtn" type="button" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">關閉 ✕</button>
+      </div>
       <div class="p-3 border-b border-slate-100 space-y-2.5">
         <div class="relative">
           <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
@@ -1040,12 +1045,10 @@
       }
       if (appState.cloud.token && appState.cloud.gistId) {
         badge.textContent = appState.cloud.autoSync ? '雲端自動同步' : '已連結雲端';
-        icon.setAttribute('data-lucide', 'cloud-check');
-        icon.className = 'w-3.5 h-3.5 text-teal-600';
+        icon.setAttribute('class', 'w-3.5 h-3.5 text-teal-600 shrink-0');
       } else {
         badge.textContent = '雲端同步';
-        icon.setAttribute('data-lucide', 'cloud');
-        icon.className = 'w-3.5 h-3.5 text-slate-500';
+        icon.setAttribute('class', 'w-3.5 h-3.5 text-slate-500 shrink-0');
       }
       safeLucideIcons();
     }
@@ -3421,6 +3424,8 @@ ${contextText}`;
         backdrop.classList.remove('hidden');
       });
       backdrop.addEventListener('click', window.closeMobileSidebar);
+      const closeSbBtn = document.getElementById('mobileCloseSidebarBtn');
+      if (closeSbBtn) closeSbBtn.addEventListener('click', window.closeMobileSidebar);
 
       document.getElementById('newRecordingNavBtn').addEventListener('click', () => {
         const wasOnStudio = appState.activeView === 'studio';
