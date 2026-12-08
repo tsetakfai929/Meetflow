@@ -191,7 +191,7 @@
             <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
               <div class="flex items-center gap-4 w-full sm:w-auto">
                 <button id="recordBtn" type="button" class="w-14 h-14 rounded-full bg-rose-500 hover:bg-rose-600 active:scale-95 flex items-center justify-center text-white shadow-md cursor-pointer transition shrink-0 focus:outline-none" title="開始 / 停止錄音">
-                  <i id="recordIcon" data-lucide="mic" class="w-6 h-6"></i>
+                  <svg id="recordIcon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
                 </button>
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-2">
@@ -415,8 +415,9 @@
                 <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
                 <span>.md</span>
               </button>
-              <button id="deleteMeetingBtn" class="p-1.5 rounded-xl border border-slate-200 hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 transition" title="刪除此紀錄">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              <button id="deleteMeetingBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition" title="刪除此會議紀錄">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                <span>刪除</span>
               </button>
             </div>
           </div>
@@ -1511,6 +1512,7 @@
       });
 
 
+      const turns = Array.isArray(m.transcript) ? m.transcript : [];
       document.getElementById('transcriptTurnCount').textContent = turns.length;
       const speakers = [...new Set(turns.map(t => t.speaker))];
 
@@ -3166,7 +3168,6 @@ ${contextText}`;
       const humanSols = Array.isArray(m.humanSolutions) ? m.humanSolutions : (Array.isArray(m.solutions) ? m.solutions : []);
       const aiSols = Array.isArray(m.aiSolutions) ? m.aiSolutions : [];
       const actions = Array.isArray(m.actions) ? m.actions : [];
-      const turns = Array.isArray(m.transcript) ? m.transcript : [];
 
       const wrap = document.createElement('div');
       wrap.style.cssText = 'position:fixed; left:-9999px; top:0; width:800px; background:#ffffff; color:#0f172a; padding:36px 40px; font-family:Inter,"Noto Sans TC",-apple-system,BlinkMacSystemFont,sans-serif; box-sizing:border-box; z-index:-1;';
