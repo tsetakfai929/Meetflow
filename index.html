@@ -123,6 +123,27 @@
     <main class="flex-1 min-h-0 overflow-y-auto bg-[#f4f9fc] p-4 sm:p-6 pb-28 sm:pb-12" style="-webkit-overflow-scrolling: touch; padding-bottom: max(7.5rem, env(safe-area-inset-bottom));">
       <section id="studioView" class="max-w-4xl mx-auto space-y-4">
 
+        <!-- Auto-Resume Banner (Cold-reopen automatic continuation after iOS lock / app switch) -->
+        <div id="autoResumeBanner" class="hidden bg-sky-50 border-2 border-sky-300 rounded-2xl p-4 shadow-sm space-y-3">
+          <div class="flex items-start gap-2.5">
+            <i data-lucide="refresh-cw" class="w-5 h-5 text-sky-600 shrink-0 mt-0.5"></i>
+            <div class="min-w-0 flex-1">
+              <p id="autoResumeTitle" class="text-sm font-bold text-sky-950">偵測到上次中斷的 AI 分析任務</p>
+              <p id="autoResumeDesc" class="text-xs text-sky-900 mt-1 leading-relaxed"></p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="autoResumeNowBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-xs transition">
+              <i data-lucide="play" class="w-3.5 h-3.5"></i>
+              <span>立即從斷點繼續</span>
+            </button>
+            <button id="autoResumeCancelBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition">
+              <i data-lucide="pause" class="w-3.5 h-3.5"></i>
+              <span>暫時不要自動跑</span>
+            </button>
+          </div>
+        </div>
+
         <!-- Checkpoint Rescue Banner (Auto-detects unfinished analysis in localStorage) -->
         <div id="checkpointRescueBanner" class="hidden bg-teal-50 border-2 border-teal-300 rounded-2xl p-4 shadow-sm space-y-3">
           <div class="flex items-start gap-2.5">
@@ -916,6 +937,9 @@
     const DEFAULT_MODEL = 'gemini-4-hydrogen';
     const GIST_FILENAME = 'meetflow_cloud_sync.json';
     const CHECKPOINT_STORAGE_KEY = 'meetflow_chunk_checkpoint_v1';
+    const ACTIVE_JOB_STORAGE_KEY = 'meetflow_active_job_v1';
+    let isAnalyzing = false;
+    let autoResumeTimer = null;
     let activeWakeLock = null;
     let analysisCancelled = false;
     const QA_MODEL_STORAGE = 'meetflow_gemini_qa_model';
@@ -2418,7 +2442,7 @@
       }
 
       let result = null;
-      const apiKey = getApiKey();
+      const apiKey = (appState.apiKey || '').trim();
       const fullTranscriptText = turns.map(t => `${t.speaker || 'Speaker 1'} (${t.time || '00:00'}): ${t.text || ''}`).join('\n');
 
       if (apiKey) {
@@ -2629,6 +2653,110 @@
         renderAudioQueue();
         showToast(`已從本機離線保險箱自動還原 ${restoredCount} 段未分析錄音！`);
       }
+    }
+
+    function saveActiveJob(job) {
+      try { localStorage.setItem(ACTIVE_JOB_STORAGE_KEY, JSON.stringify(job)); } catch (e) {}
+    }
+
+    function loadActiveJob() {
+      try {
+        const raw = localStorage.getItem(ACTIVE_JOB_STORAGE_KEY);
+        if (!raw) return null;
+        const job = JSON.parse(raw);
+        if (job && typeof job === 'object') return job;
+      } catch (e) {}
+      return null;
+    }
+
+    function clearActiveJob() {
+      try { localStorage.removeItem(ACTIVE_JOB_STORAGE_KEY); } catch (e) {}
+      cancelAutoResumeCountdown();
+      const banner = document.getElementById('autoResumeBanner');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    function cancelAutoResumeCountdown() {
+      if (autoResumeTimer) {
+        clearInterval(autoResumeTimer);
+        autoResumeTimer = null;
+      }
+    }
+
+    function waitUntilVisible(onProgress, stepLabel) {
+      if (!document.hidden) return Promise.resolve();
+      if (onProgress) onProgress(`${stepLabel ? stepLabel + ' · ' : ''}偵測到鎖機或切換畫面，返回 App 後將自動繼續...`);
+      return new Promise((resolve) => {
+        const onVis = () => {
+          if (!document.hidden) {
+            document.removeEventListener('visibilitychange', onVis);
+            setTimeout(resolve, 600);
+          }
+        };
+        document.addEventListener('visibilitychange', onVis);
+      });
+    }
+
+    function applyJobFormFields(job) {
+      if (!job) return;
+      try {
+        if (job.title && document.getElementById('inputTitle')) document.getElementById('inputTitle').value = job.title;
+        if (job.category && document.getElementById('inputCategory')) document.getElementById('inputCategory').value = job.category;
+        if (job.projectId && document.getElementById('inputProject')) document.getElementById('inputProject').value = job.projectId;
+        if (job.rawText && document.getElementById('inputRawText')) document.getElementById('inputRawText').value = job.rawText;
+        if (job.speakerHints && document.getElementById('speakerHintsInput')) document.getElementById('speakerHintsInput').value = job.speakerHints;
+        if (job.expectedSpeakers && document.getElementById('expectedSpeakers')) document.getElementById('expectedSpeakers').value = job.expectedSpeakers;
+        if (job.mode && typeof setDiarizationMode === 'function') setDiarizationMode(job.mode);
+      } catch (e) {}
+    }
+
+    function checkAndTriggerAutoResume() {
+      const job = loadActiveJob();
+      const banner = document.getElementById('autoResumeBanner');
+      const titleEl = document.getElementById('autoResumeTitle');
+      const descEl = document.getElementById('autoResumeDesc');
+      const cancelBtn = document.getElementById('autoResumeCancelBtn');
+      if (!job || !banner || !titleEl || !descEl) return;
+
+      const hasKey = Boolean(appState.apiKey && appState.apiKey.trim().length > 10);
+      if (audioQueue.length === 0 || !hasKey) {
+        if (audioQueue.length === 0) clearActiveJob();
+        return;
+      }
+
+      applyJobFormFields(job);
+      const cp = getAnySavedCheckpoint();
+      const doneCount = Number(cp?.completedChunks || 0);
+      const totalCount = Number(cp?.totalChunks || 0);
+      const segInfo = totalCount > 0
+        ? `（已完成 ${doneCount}/${totalCount} 段，會直接從第 ${Math.min(doneCount + 1, totalCount)} 段繼續）`
+        : (doneCount > 0 ? `（已保留前 ${doneCount} 段，會自動接續）` : '（已還原完整錄音原檔）');
+
+      banner.classList.remove('hidden');
+      safeLucideIcons();
+
+      if (job.status === 'paused') {
+        titleEl.textContent = '上次 AI 分析已暫停，隨時可以接續';
+        descEl.textContent = `系統已保留你嘅原音檔同進度${segInfo}，撳下面「立即從斷點繼續」即可續跑。`;
+        if (cancelBtn) cancelBtn.classList.add('hidden');
+        return;
+      }
+
+      if (cancelBtn) cancelBtn.classList.remove('hidden');
+      let left = 3;
+      titleEl.textContent = '偵測到鎖機或切換 App 中斷，準備自動從斷點續跑！';
+      descEl.textContent = `已從離線保險箱還原錄音${segInfo}，將於 ${left} 秒後自動繼續分析...`;
+      cancelAutoResumeCountdown();
+      autoResumeTimer = setInterval(() => {
+        left--;
+        if (left <= 0) {
+          cancelAutoResumeCountdown();
+          banner.classList.add('hidden');
+          analyzeMeeting();
+        } else {
+          descEl.textContent = `已從離線保險箱還原錄音${segInfo}，將於 ${left} 秒後自動繼續分析...`;
+        }
+      }, 1000);
     }
 
     function updateChunkProgressUI(doneCount, totalCount) {
@@ -2898,6 +3026,11 @@
               continue;
             }
             if (isOverloaded) {
+              if (document.hidden) {
+                await waitUntilVisible(onProgress, stepLabel);
+                mIdx--;
+                continue;
+              }
               // Brief pause before trying next fallback model in this round
               if (mIdx < activeModels.length - 1) {
                 const nextM = activeModels[mIdx + 1];
@@ -3181,7 +3314,24 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
         return;
       }
 
+      cancelAutoResumeCountdown();
+      const arBanner = document.getElementById('autoResumeBanner');
+      if (arBanner) arBanner.classList.add('hidden');
       analysisCancelled = false;
+      isAnalyzing = true;
+      if (audioQueue.length > 0 && hasKey) {
+        saveActiveJob({
+          status: 'running',
+          title: titleInput,
+          category,
+          projectId,
+          rawText,
+          mode,
+          expectedSpeakers,
+          speakerHints,
+          updatedAt: Date.now()
+        });
+      }
       updateChunkProgressUI(0, 0);
       btn.disabled = true;
       const progressBanner = document.getElementById('analyzeProgressBanner');
@@ -3204,6 +3354,11 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
           result = runLocalSmartAnalysis(rawText, mode, expectedSpeakers, speakerHints);
         }
       } catch (err) {
+        isAnalyzing = false;
+        if (analysisCancelled) {
+          const curJob = loadActiveJob();
+          if (curJob) { curJob.status = 'paused'; curJob.updatedAt = Date.now(); saveActiveJob(curJob); }
+        }
         if (progressBanner) progressBanner.classList.add('hidden');
         releaseWakeLock();
         errDetail.textContent = err.message || '未知錯誤';
@@ -3214,6 +3369,8 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
         showToast('分析中斷（已完成分段已自動暫存，留喺畫面再撳即可接續）', true);
         return;
       }
+      isAnalyzing = false;
+      clearActiveJob();
       if (progressBanner) progressBanner.classList.add('hidden');
       releaseWakeLock();
 
@@ -4488,7 +4645,29 @@ ${contextText}`;
       setupEvents();
       renderAll();
       renderCheckpointRescueBanner();
-      restoreAudioQueueFromVault();
+      restoreAudioQueueFromVault().then(() => {
+        checkAndTriggerAutoResume();
+      });
+
+      const autoResumeNowBtn = document.getElementById('autoResumeNowBtn');
+      if (autoResumeNowBtn) {
+        autoResumeNowBtn.addEventListener('click', () => {
+          cancelAutoResumeCountdown();
+          const b = document.getElementById('autoResumeBanner');
+          if (b) b.classList.add('hidden');
+          analyzeMeeting();
+        });
+      }
+      const autoResumeCancelBtn = document.getElementById('autoResumeCancelBtn');
+      if (autoResumeCancelBtn) {
+        autoResumeCancelBtn.addEventListener('click', () => {
+          cancelAutoResumeCountdown();
+          const job = loadActiveJob();
+          if (job) { job.status = 'paused'; job.updatedAt = Date.now(); saveActiveJob(job); }
+          checkAndTriggerAutoResume();
+          showToast('已暫停自動續跑（原音檔與進度仍安全保留）');
+        });
+      }
 
       const rescueBuildBtn = document.getElementById('rescueBuildMeetingBtn');
       if (rescueBuildBtn) rescueBuildBtn.addEventListener('click', rescueCheckpointToMeeting);
@@ -4514,7 +4693,11 @@ ${contextText}`;
       }
 
       document.addEventListener('visibilitychange', () => {
-        if (document.hidden && isRecording) flushLiveRecordingToVault(true);
+        if (document.hidden) {
+          if (isRecording) flushLiveRecordingToVault(true);
+        } else {
+          if (isRecording || isAnalyzing) acquireWakeLock();
+        }
       });
       window.addEventListener('pagehide', () => {
         if (isRecording) flushLiveRecordingToVault(true);
