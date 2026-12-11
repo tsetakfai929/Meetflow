@@ -12,7 +12,6 @@
   <link id="appleTouchIcon" rel="apple-touch-icon" sizes="180x180" href="" />
   <link rel="manifest" id="appManifest" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -123,6 +122,31 @@
 
     <main class="flex-1 min-h-0 overflow-y-auto bg-[#f4f9fc] p-4 sm:p-6 pb-28 sm:pb-12" style="-webkit-overflow-scrolling: touch; padding-bottom: max(7.5rem, env(safe-area-inset-bottom));">
       <section id="studioView" class="max-w-4xl mx-auto space-y-4">
+
+        <!-- Checkpoint Rescue Banner (Auto-detects unfinished analysis in localStorage) -->
+        <div id="checkpointRescueBanner" class="hidden bg-teal-50 border-2 border-teal-300 rounded-2xl p-4 shadow-sm space-y-3">
+          <div class="flex items-start gap-2.5">
+            <i data-lucide="file-check-2" class="w-5 h-5 text-teal-700 shrink-0 mt-0.5"></i>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-bold text-teal-950">搵到未完成分析嘅暫存錄音文字進度！</p>
+              <p id="checkpointRescueDesc" class="text-xs text-teal-900 mt-1 leading-relaxed"></p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="rescueBuildMeetingBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-xs transition">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>一鍵還原成正式會議紀錄</span>
+            </button>
+            <button id="rescueCopyTextBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-teal-100/70 text-teal-900 border border-teal-300 text-xs font-semibold transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>先複製已暫存逐字稿</span>
+            </button>
+            <button id="rescueClearBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-slate-500 hover:text-rose-700 hover:bg-rose-50 text-xs font-medium transition ml-auto">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>清除暫存</span>
+            </button>
+          </div>
+        </div>
 
         <!-- Prominent API Key Warning Banner (Shown when API Key is missing) -->
         <div id="apiKeyWarningBanner" class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
@@ -803,10 +827,86 @@
   </div>
 
   <script>
+    const BUILTIN_ICONS = {
+      'alert-circle': '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+      'alert-octagon': '<polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+      'alert-triangle': '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+      'book-open': '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+      'bookmark-plus': '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/><line x1="12" y1="7" x2="12" y2="13"/><line x1="9" y1="10" x2="15" y2="10"/>',
+      'check-circle': '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+      'check-circle-2': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+      'check-square': '<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+      'cloud': '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+      'cloud-check': '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="m9 15 2 2 4-4"/>',
+      'cloud-download': '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m8 17 4 4 4-4"/>',
+      'cloud-off': '<path d="m2 2 20 20"/><path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193"/><path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"/>',
+      'cloud-upload': '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/>',
+      'copy': '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+      'download': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+      'file-audio': '<path d="M17.5 22h.5a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3"/><polyline points="14 2 14 8 20 8"/><path d="M2 19a2 2 0 1 1 4 0v1a2 2 0 1 1-4 0v-4a6 6 0 0 1 12 0v4a2 2 0 1 1-4 0v-1a2 2 0 1 1 4 0"/>',
+      'file-check-2': '<path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m3 15 2 2 4-4"/>',
+      'file-down': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/>',
+      'file-text': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+      'folder-plus': '<path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+      'image': '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+      'key-round': '<path d="M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
+      'loader-2': '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+      'menu': '<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>',
+      'message-circle': '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+      'message-square': '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+      'mic': '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>',
+      'package': '<path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+      'pause': '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
+      'phone-call': '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/><path d="M14.05 2a9 9 0 0 1 8 7.94"/><path d="M14.05 6A5 5 0 0 1 18 10"/>',
+      'play': '<polygon points="6 3 20 12 6 21 6 3"/>',
+      'refresh-cw': '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+      'search': '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+      'settings': '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+      'share-2': '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>',
+      'sparkles': '<path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/>',
+      'square': '<rect width="18" height="18" x="3" y="3" rx="2"/>',
+      'trash-2': '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>',
+      'upload': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+      'user': '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+      'users': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+      'users-round': '<path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/>',
+      'wand-2': '<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/>',
+      'x': '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
+    };
+
     function safeLucideIcons() {
-      if (typeof window !== 'undefined' && window.lucide && typeof window.lucide.createIcons === 'function') {
-        try { window.safeLucideIcons(); } catch (e) {}
-      }
+      try {
+        const nodes = document.querySelectorAll('[data-lucide]');
+        nodes.forEach((el) => {
+          const name = (el.getAttribute('data-lucide') || '').trim();
+          if (!name) return;
+          const inner = BUILTIN_ICONS[name] || '<circle cx="12" cy="12" r="9"/>';
+          if (el.tagName && el.tagName.toLowerCase() === 'svg') {
+            if (el.dataset.renderedIcon !== name) {
+              el.innerHTML = inner;
+              el.dataset.renderedIcon = name;
+            }
+            return;
+          }
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.setAttribute('fill', 'none');
+          svg.setAttribute('stroke', 'currentColor');
+          svg.setAttribute('stroke-width', '2');
+          svg.setAttribute('stroke-linecap', 'round');
+          svg.setAttribute('stroke-linejoin', 'round');
+          svg.setAttribute('aria-hidden', 'true');
+          svg.setAttribute('data-lucide', name);
+          svg.dataset.renderedIcon = name;
+          if (el.id) svg.id = el.id;
+          const cls = el.getAttribute('class');
+          svg.setAttribute('class', cls ? (cls.includes('shrink-0') ? cls : cls + ' shrink-0') : 'w-4 h-4 shrink-0');
+          const styleAttr = el.getAttribute('style');
+          if (styleAttr) svg.setAttribute('style', styleAttr);
+          svg.innerHTML = inner;
+          if (el.parentNode) el.parentNode.replaceChild(svg, el);
+        });
+      } catch (e) {}
     }
 
     const STORAGE_KEY = 'meetflow_ai_data_v1';
@@ -1044,6 +1144,7 @@
         safeLucideIcons();
         return;
       }
+      icon.setAttribute('data-lucide', 'cloud');
       if (appState.cloud.token && appState.cloud.gistId) {
         badge.textContent = appState.cloud.autoSync ? '雲端自動同步' : '已連結雲端';
         icon.setAttribute('class', 'w-3.5 h-3.5 text-teal-600 shrink-0');
@@ -1184,10 +1285,10 @@
       toastMsg.textContent = msg;
       toast.classList.remove('hidden');
       toast.classList.add('flex');
-      const icon = toast.querySelector('i');
+      const icon = toast.querySelector('[data-lucide]');
       if (icon) {
         icon.setAttribute('data-lucide', isError ? 'alert-triangle' : 'check-circle');
-        icon.className = isError ? 'w-4 h-4 text-amber-400' : 'w-4 h-4 text-teal-400';
+        icon.setAttribute('class', isError ? 'w-4 h-4 text-amber-400 shrink-0' : 'w-4 h-4 text-teal-400 shrink-0');
         safeLucideIcons();
       }
       clearTimeout(window._toastTimer);
@@ -1727,12 +1828,14 @@
         url: URL.createObjectURL(blob)
       };
       audioQueue.push(item);
+      vaultSaveAudioItem(item);
       renderAudioQueue();
     }
 
     function clearAudioQueue() {
       audioQueue.forEach(item => { try { URL.revokeObjectURL(item.url); } catch (e) {} });
       audioQueue = [];
+      vaultClearAllAudio();
       renderAudioQueue();
     }
 
@@ -1762,21 +1865,41 @@
               <span class="text-[10px] text-slate-400 shrink-0">(${formatBytes(item.size)})</span>
             </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <audio src="${item.url}" controls class="h-8 w-52 sm:w-56"></audio>
-            <button type="button" data-remove-audio="${escapeHtml(item.id)}" class="p-1 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition" title="移除此音檔">
+          <div class="flex items-center gap-1.5 shrink-0">
+            <audio src="${item.url}" controls class="h-8 w-44 sm:w-52"></audio>
+            <button type="button" data-download-audio="${escapeHtml(item.id)}" class="p-1.5 rounded-lg hover:bg-sky-50 text-slate-500 hover:text-sky-700 transition" title="下載音檔備份至手機／電腦">
+              <i data-lucide="download" class="w-4 h-4"></i>
+            </button>
+            <button type="button" data-remove-audio="${escapeHtml(item.id)}" class="p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition" title="移除此音檔">
               <i data-lucide="x" class="w-4 h-4"></i>
             </button>
           </div>
         </div>
       `).join('');
 
+      list.querySelectorAll('[data-download-audio]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const aid = btn.getAttribute('data-download-audio');
+          const found = audioQueue.find(x => x.id === aid);
+          if (!found || !found.blob) return;
+          const ext = (found.mimeType || '').includes('webm') ? 'webm' : ((found.mimeType || '').includes('wav') ? 'wav' : 'm4a');
+          const safeName = (found.name || 'MeetFlow_錄音').replace(/[\\/:*?"<>|]/g, '_');
+          const a = document.createElement('a');
+          a.href = found.url;
+          a.download = safeName.endsWith('.' + ext) ? safeName : `${safeName}.${ext}`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showToast('已觸發音檔下載備份');
+        });
+      });
       list.querySelectorAll('[data-remove-audio]').forEach(btn => {
         btn.addEventListener('click', () => {
           const aid = btn.getAttribute('data-remove-audio');
           const found = audioQueue.find(x => x.id === aid);
           if (found) { try { URL.revokeObjectURL(found.url); } catch (e) {} }
           audioQueue = audioQueue.filter(x => x.id !== aid);
+          vaultDeleteAudioItem(aid);
           renderAudioQueue();
         });
       });
@@ -1981,7 +2104,10 @@
       recordedMimeType = mediaRecorder.mimeType || supportedMime || 'audio/mp4';
 
       mediaRecorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) audioChunks.push(e.data);
+        if (e.data && e.data.size > 0) {
+          audioChunks.push(e.data);
+          flushLiveRecordingToVault(false);
+        }
       };
 
       mediaRecorder.onstop = () => {
@@ -1989,6 +2115,7 @@
         recordedMimeType = chunkType.split(';')[0].trim() || 'audio/mp4';
         const blob = new Blob(audioChunks, { type: recordedMimeType });
         const clipLabel = isCallMode ? `線上通話雙軌錄音 (${formatTimer(elapsedSeconds)})` : `即時錄音 (${formatTimer(elapsedSeconds)})`;
+        vaultDeleteAudioItem('live_recording_autosave');
         addAudioToQueue(blob, clipLabel, recordedMimeType);
         if (pendingStopResolve) {
           const r = pendingStopResolve;
@@ -2207,6 +2334,301 @@
 
     function clearChunkCheckpoint() {
       try { localStorage.removeItem(CHECKPOINT_STORAGE_KEY); } catch (e) {}
+      renderCheckpointRescueBanner();
+    }
+
+    function getAnySavedCheckpoint() {
+      try {
+        const raw = localStorage.getItem(CHECKPOINT_STORAGE_KEY);
+        if (!raw) return null;
+        const cp = JSON.parse(raw);
+        if (cp && typeof cp === 'object') return cp;
+      } catch (e) {}
+      return null;
+    }
+
+    function formatCheckpointPlainText(cp) {
+      const notes = Array.isArray(cp?.chunkNotes) ? cp.chunkNotes : [];
+      const turns = Array.isArray(cp?.mergedTranscript) ? cp.mergedTranscript : [];
+      const parts = [];
+      if (notes.length) {
+        parts.push('【已暫存分段摘要】\n' + notes.join('\n'));
+      }
+      if (turns.length) {
+        parts.push('【已暫存逐字對話】\n' + turns.map(t => `${t.speaker || 'Speaker 1'} (${t.time || '00:00'}): ${t.text || ''}`).join('\n'));
+      }
+      return parts.join('\n\n');
+    }
+
+    function renderCheckpointRescueBanner() {
+      const banner = document.getElementById('checkpointRescueBanner');
+      const desc = document.getElementById('checkpointRescueDesc');
+      const buildBtn = document.getElementById('rescueBuildMeetingBtn');
+      const copyBtn = document.getElementById('rescueCopyTextBtn');
+      if (!banner || !desc) return;
+      const cp = getAnySavedCheckpoint();
+      if (!cp) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const turnsCount = Array.isArray(cp.mergedTranscript) ? cp.mergedTranscript.length : 0;
+      const notesCount = Array.isArray(cp.chunkNotes) ? cp.chunkNotes.length : 0;
+      const doneChunks = Number(cp.completedChunks || 0);
+      const totalChunks = Number(cp.totalChunks || 0);
+      if (turnsCount === 0 && notesCount === 0) {
+        if (doneChunks > 0) {
+          desc.textContent = `偵測到上次分析標記（已完成第 ${doneChunks} 段），但當時寫入前未包含文字內容，無法從中還原逐字稿。`;
+          if (buildBtn) buildBtn.classList.add('hidden');
+          if (copyBtn) copyBtn.classList.add('hidden');
+          banner.classList.remove('hidden');
+          safeLucideIcons();
+        } else {
+          banner.classList.add('hidden');
+        }
+        return;
+      }
+      const segText = totalChunks ? `已完成 ${doneChunks}/${totalChunks} 段` : `已完成前 ${doneChunks} 段`;
+      const timeHint = cp.savedAt ? `（暫存時間：${new Date(cp.savedAt).toLocaleString('zh-HK', { hour12: false })}）` : '';
+      desc.textContent = `${segText}，已安全保留 ${turnsCount} 句逐字對話、${notesCount} 段重點摘要${timeHint}。建議先按「一鍵還原成正式會議紀錄」將已分析內容存檔！`;
+      if (buildBtn) buildBtn.classList.remove('hidden');
+      if (copyBtn) copyBtn.classList.remove('hidden');
+      banner.classList.remove('hidden');
+      safeLucideIcons();
+    }
+
+    async function rescueCheckpointToMeeting() {
+      const cp = getAnySavedCheckpoint();
+      if (!cp) {
+        showToast('找不到可還原嘅暫存進度', true);
+        return;
+      }
+      const turns = Array.isArray(cp.mergedTranscript) ? cp.mergedTranscript : [];
+      const notes = Array.isArray(cp.chunkNotes) ? cp.chunkNotes : [];
+      if (turns.length === 0 && notes.length === 0) {
+        showToast('暫存檔內未有已轉寫嘅文字內容', true);
+        return;
+      }
+
+      const btn = document.getElementById('rescueBuildMeetingBtn');
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>正在還原並整理會議紀錄...</span>';
+        safeLucideIcons();
+      }
+
+      let result = null;
+      const apiKey = getApiKey();
+      const fullTranscriptText = turns.map(t => `${t.speaker || 'Speaker 1'} (${t.time || '00:00'}): ${t.text || ''}`).join('\n');
+
+      if (apiKey) {
+        try {
+          const synthPrompt = `你係專業香港廣東話會議紀錄整理 AI。以下係一段中途暫停後成功搶救返來嘅會議逐字對話同分段摘要。請只輸出純 JSON（唔好加 markdown code block），將已保留內容整理成一份完整專業嘅會議紀錄：
+{
+  "suggestedTitle": "精準會議標題（可註明：已還原片段）",
+  "suggestedTags": ["已還原紀錄", "會議重點"],
+  "speakerCount": 2,
+  "speakerNames": {"Speaker 1": "發言人 1", "Speaker 2": "發言人 2"},
+  "summary": "以 3-5 句概括已保留內容的核心重點與討論結論",
+  "discussionTopics": [{"heading": "議題標題", "content": "詳細敘述討論內容與重點"}],
+  "problems": ["會議中提及的問題或痛點"],
+  "humanSolutions": ["發言人親自講過的方案或決定"],
+  "aiSolutions": ["AI 根據內容額外補充的建議"],
+  "actions": [{"text": "具體跟進事項", "source": "human"}],
+  "transcript": []
+}
+重要：transcript 請留空陣列 []，系統會自動附加完整已搶救逐字稿。`;
+          result = await runGeminiWithFallback([
+            { text: synthPrompt },
+            { text: `分段摘要：\n${notes.join('\n')}\n\n完整對話：\n${fullTranscriptText}` }
+          ], '還原暫存會議紀錄', (m) => {
+            if (btn) {
+              btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>${escapeHtml(m)}</span>`;
+              safeLucideIcons();
+            }
+          });
+        } catch (err) {
+          console.warn('AI rescue synthesis failed, saving raw rescued record directly:', err);
+          result = null;
+        }
+      }
+
+      const uniqueSp = [...new Set(turns.map(t => t.speaker || 'Speaker 1'))];
+      const speakerNames = (result?.speakerNames && typeof result.speakerNames === 'object') ? { ...result.speakerNames } : {};
+      uniqueSp.forEach((sp, idx) => {
+        if (!speakerNames[sp]) speakerNames[sp] = `發言人 ${idx + 1}`;
+      });
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      const fallbackTopics = notes.map((n, i) => ({
+        heading: `已還原第 ${i + 1} 段重點`,
+        content: n.replace(/^【第\s*\d+\s*段】/, '').trim() || n
+      }));
+
+      const newMeeting = {
+        id: 'mtg_' + Date.now(),
+        title: (result?.suggestedTitle) ? result.suggestedTitle : `已還原會議紀錄（前 ${cp.completedChunks || notes.length || 1} 段）`,
+        date: dateStr,
+        updatedAt: now.toISOString(),
+        category: '團隊會議',
+        diarizationMode: uniqueSp.length <= 1 ? 'solo' : (uniqueSp.length === 2 ? 'duo' : 'multi'),
+        projectId: '',
+        tags: Array.isArray(result?.suggestedTags) && result.suggestedTags.length ? result.suggestedTags : ['已還原暫存'],
+        speakerCount: Number(result?.speakerCount) || Math.max(1, uniqueSp.length),
+        speakerNames,
+        summary: result?.summary ? String(result.summary) : (notes.length ? notes.join(' ') : '已從本機暫存成功還原未完成分析嘅逐字對話。'),
+        discussionTopics: (Array.isArray(result?.discussionTopics) && result.discussionTopics.length) ? result.discussionTopics : fallbackTopics,
+        problems: Array.isArray(result?.problems) ? result.problems : [],
+        humanSolutions: Array.isArray(result?.humanSolutions) ? result.humanSolutions : [],
+        aiSolutions: Array.isArray(result?.aiSolutions) ? result.aiSolutions : [],
+        actions: (Array.isArray(result?.actions) ? result.actions : []).map((t, idx) => ({
+          id: `act_${Date.now()}_${idx}`,
+          text: typeof t === 'string' ? t : String(t?.text || ''),
+          source: (typeof t === 'object' && t?.source === 'ai') ? 'ai' : 'human',
+          done: false
+        })).filter(a => a.text),
+        transcript: turns
+      };
+
+      appState.data.meetings.unshift(newMeeting);
+      saveState();
+      clearChunkCheckpoint();
+
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        safeLucideIcons();
+      }
+
+      appState.selectedMeetingId = newMeeting.id;
+      appState.detailTab = 'summary';
+      appState.activeSpeakerFilter = 'ALL';
+      showView('detail');
+      renderAll();
+      showToast('已成功搶救並還原會議紀錄！');
+    }
+
+    // === IndexedDB Offline Audio Vault (Prevents losing recordings on iOS lock / overnight) ===
+    const AUDIO_VAULT_DB = 'MeetFlowAudioVault';
+    const AUDIO_VAULT_STORE = 'audio_drafts';
+    let lastLiveVaultSaveAt = 0;
+
+    function openAudioVaultDB() {
+      return new Promise((resolve, reject) => {
+        if (typeof indexedDB === 'undefined') return reject(new Error('IndexedDB unavailable'));
+        const req = indexedDB.open(AUDIO_VAULT_DB, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(AUDIO_VAULT_STORE)) {
+            db.createObjectStore(AUDIO_VAULT_STORE, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function vaultSaveAudioItem(record) {
+      try {
+        const db = await openAudioVaultDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(AUDIO_VAULT_STORE, 'readwrite');
+          tx.objectStore(AUDIO_VAULT_STORE).put({
+            id: record.id,
+            blob: record.blob,
+            name: record.name,
+            mimeType: record.mimeType || 'audio/mp4',
+            size: record.blob ? record.blob.size : (record.size || 0),
+            savedAt: Date.now()
+          });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {}
+    }
+
+    async function vaultDeleteAudioItem(id) {
+      try {
+        const db = await openAudioVaultDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(AUDIO_VAULT_STORE, 'readwrite');
+          tx.objectStore(AUDIO_VAULT_STORE).delete(id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {}
+    }
+
+    async function vaultClearAllAudio() {
+      try {
+        const db = await openAudioVaultDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(AUDIO_VAULT_STORE, 'readwrite');
+          tx.objectStore(AUDIO_VAULT_STORE).clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {}
+    }
+
+    async function vaultLoadAllAudio() {
+      try {
+        const db = await openAudioVaultDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(AUDIO_VAULT_STORE, 'readonly');
+          const req = tx.objectStore(AUDIO_VAULT_STORE).getAll();
+          req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function flushLiveRecordingToVault(force = false) {
+      try {
+        if (!audioChunks || audioChunks.length === 0) return;
+        const now = Date.now();
+        if (!force && (now - lastLiveVaultSaveAt < 5000)) return;
+        lastLiveVaultSaveAt = now;
+        const chunkType = (audioChunks[0] && audioChunks[0].type) || recordedMimeType || 'audio/mp4';
+        const cleanMime = chunkType.split(';')[0].trim() || 'audio/mp4';
+        const snapshotBlob = new Blob(audioChunks, { type: cleanMime });
+        if (snapshotBlob.size > 0) {
+          vaultSaveAudioItem({
+            id: 'live_recording_autosave',
+            blob: snapshotBlob,
+            name: `自動搶救錄音 (${formatTimer(elapsedSeconds)})`,
+            mimeType: cleanMime,
+            size: snapshotBlob.size
+          });
+        }
+      } catch (e) {}
+    }
+
+    async function restoreAudioQueueFromVault() {
+      const saved = await vaultLoadAllAudio();
+      if (!saved || saved.length === 0) return;
+      saved.sort((a, b) => (a.savedAt || 0) - (b.savedAt || 0));
+      let restoredCount = 0;
+      for (const rec of saved) {
+        if (!rec || !rec.blob || rec.blob.size === 0) continue;
+        if (audioQueue.some(x => x.id === rec.id)) continue;
+        audioQueue.push({
+          id: rec.id,
+          blob: rec.blob,
+          name: rec.name || '已自動暫存錄音',
+          mimeType: rec.mimeType || rec.blob.type || 'audio/mp4',
+          size: rec.blob.size,
+          url: URL.createObjectURL(rec.blob)
+        });
+        restoredCount++;
+      }
+      if (restoredCount > 0) {
+        renderAudioQueue();
+        showToast(`已從本機離線保險箱自動還原 ${restoredCount} 段未分析錄音！`);
+      }
     }
 
     function updateChunkProgressUI(doneCount, totalCount) {
@@ -2612,17 +3034,6 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
           { text: chunkPrompt },
           { inlineData: { mimeType: ch.mimeType, data: b64 } }
         ], `第 ${c + 1}/${allChunks.length} 段語音轉寫 (${formatBytes(ch.size)})`, onProgress);
-        saveChunkCheckpoint({
-          fingerprint,
-          completedChunks: c + 1,
-          mergedTranscript,
-          chunkNotes,
-          knownSpeakersHint
-        });
-        updateChunkProgressUI(c + 1, allChunks.length);
-        if (c < allChunks.length - 1) {
-          await new Promise(r => setTimeout(r, 1200));
-        }
         if (chunkRes?.speakerNames && typeof chunkRes.speakerNames === 'object') {
           knownSpeakersHint = Object.entries(chunkRes.speakerNames).map(([k, v]) => `${k}=${v}`).join(', ');
         }
@@ -2635,6 +3046,20 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
               text: String(t.text || '')
             });
           });
+        }
+        saveChunkCheckpoint({
+          fingerprint,
+          completedChunks: c + 1,
+          totalChunks: allChunks.length,
+          savedAt: new Date().toISOString(),
+          mergedTranscript,
+          chunkNotes,
+          knownSpeakersHint
+        });
+        renderCheckpointRescueBanner();
+        updateChunkProgressUI(c + 1, allChunks.length);
+        if (c < allChunks.length - 1) {
+          await new Promise(r => setTimeout(r, 1200));
         }
       }
 
@@ -4062,6 +4487,39 @@ ${contextText}`;
       loadState();
       setupEvents();
       renderAll();
+      renderCheckpointRescueBanner();
+      restoreAudioQueueFromVault();
+
+      const rescueBuildBtn = document.getElementById('rescueBuildMeetingBtn');
+      if (rescueBuildBtn) rescueBuildBtn.addEventListener('click', rescueCheckpointToMeeting);
+
+      const rescueCopyBtn = document.getElementById('rescueCopyTextBtn');
+      if (rescueCopyBtn) {
+        rescueCopyBtn.addEventListener('click', () => {
+          const cp = getAnySavedCheckpoint();
+          const txt = formatCheckpointPlainText(cp);
+          if (!txt) { showToast('沒有可複製嘅暫存文字', true); return; }
+          copyTextSafe(txt, '已複製所有已暫存逐字稿及摘要！');
+        });
+      }
+
+      const rescueClearBtn = document.getElementById('rescueClearBtn');
+      if (rescueClearBtn) {
+        rescueClearBtn.addEventListener('click', () => {
+          openConfirmModal('清除暫存進度', '確定要清除呢份未完成分析嘅暫存文字嗎？清除後將無法再還原。', () => {
+            clearChunkCheckpoint();
+            showToast('已清除暫存進度');
+          });
+        });
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && isRecording) flushLiveRecordingToVault(true);
+      });
+      window.addEventListener('pagehide', () => {
+        if (isRecording) flushLiveRecordingToVault(true);
+      });
+
       drawIdleWaveform();
       window.addEventListener('resize', () => {
         if (!isRecording) drawIdleWaveform();
