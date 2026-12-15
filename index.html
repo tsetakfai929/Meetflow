@@ -444,6 +444,10 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button id="expandDetailedTopBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-2xs transition" title="根據完整逐字稿一鍵擴充為雙層詳盡完整版">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>擴充詳盡版</span>
+              </button>
               <button id="exportPdfBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-2xs transition" title="匯出完整會議紀錄為 PDF">
                 <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
                 <span>匯出 PDF</span>
@@ -1861,7 +1865,7 @@
       return (bytes / 1024).toFixed(1) + ' KB';
     }
 
-    function addAudioToQueue(blob, name, mimeType) {
+    function addAudioToQueue(blob, name, mimeType, isExternalUpload = false) {
       if (!blob || blob.size < 100) return;
       const item = {
         id: 'aud_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -1869,10 +1873,14 @@
         name: name || '錄音片段',
         mimeType: mimeType || 'audio/mp4',
         size: blob.size,
+        isExternalUpload: Boolean(isExternalUpload),
         url: URL.createObjectURL(blob)
       };
       audioQueue.push(item);
-      vaultSaveAudioItem(item);
+      // Avoid duplicating massive (>35MB) uploaded files into iOS IndexedDB to prevent Safari OOM tab crash
+      if (!(isExternalUpload && blob.size > 35 * 1024 * 1024)) {
+        vaultSaveAudioItem(item);
+      }
       renderAudioQueue();
     }
 
@@ -1910,7 +1918,7 @@
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <audio src="${item.url}" controls class="h-8 w-44 sm:w-52"></audio>
+            <audio src="${item.url}" preload="none" controls class="h-8 w-44 sm:w-52"></audio>
             <button type="button" data-download-audio="${escapeHtml(item.id)}" class="p-1.5 rounded-lg hover:bg-sky-50 text-slate-500 hover:text-sky-700 transition" title="下載音檔備份至手機／電腦">
               <i data-lucide="download" class="w-4 h-4"></i>
             </button>
@@ -2965,7 +2973,147 @@
       return new Blob([buffer], { type: 'audio/wav' });
     }
 
+    function probeAudioDuration(blob) {
+      return new Promise((resolve) => {
+        try {
+          const url = URL.createObjectURL(blob);
+          const audio = document.createElement('audio');
+          audio.preload = 'metadata';
+          let settled = false;
+          const finish = (dur) => {
+            if (settled) return;
+            settled = true;
+            try { URL.revokeObjectURL(url); } catch (e) {}
+            resolve(Number.isFinite(dur) && dur > 0 ? dur : 0);
+          };
+          const timer = setTimeout(() => finish(0), 3500);
+          audio.onloadedmetadata = () => { clearTimeout(timer); finish(audio.duration); };
+          audio.onerror = () => { clearTimeout(timer); finish(0); };
+          audio.src = url;
+        } catch (e) {
+          resolve(0);
+        }
+      });
+    }
+
+    async function sliceWavZeroRam(item, chunkSeconds = 150) {
+      const headBuf = await item.blob.slice(0, Math.min(8192, item.blob.size)).arrayBuffer();
+      const view = new DataView(headBuf);
+      const readStr = (o, n) => Array.from({ length: n }, (_, i) => String.fromCharCode(view.getUint8(o + i))).join('');
+      if (headBuf.byteLength < 44 || readStr(0, 4) !== 'RIFF' || readStr(8, 4) !== 'WAVE') return null;
+
+      let pos = 12;
+      let audioFmt = 1, numChannels = 1, sampleRate = 16000, bitsPerSample = 16;
+      let dataOffset = -1, dataSize = 0;
+      while (pos + 8 <= headBuf.byteLength) {
+        const id = readStr(pos, 4);
+        const sz = view.getUint32(pos + 4, true);
+        if (id === 'fmt ' && pos + 24 <= headBuf.byteLength) {
+          audioFmt = view.getUint16(pos + 8, true);
+          numChannels = view.getUint16(pos + 10, true);
+          sampleRate = view.getUint32(pos + 12, true);
+          bitsPerSample = view.getUint16(pos + 22, true);
+        } else if (id === 'data') {
+          dataOffset = pos + 8;
+          dataSize = Math.min(sz, Math.max(0, item.blob.size - dataOffset));
+          break;
+        }
+        pos += 8 + sz + (sz % 2);
+      }
+      if (dataOffset < 0 || audioFmt !== 1 || !sampleRate || !numChannels || !bitsPerSample) return null;
+
+      const blockAlign = numChannels * (bitsPerSample / 8);
+      const bytesPerSec = sampleRate * blockAlign;
+      const maxSecBySize = Math.max(30, Math.floor((3.6 * 1024 * 1024) / bytesPerSec));
+      const secPerChunk = Math.min(chunkSeconds, maxSecBySize);
+      const chunkBytes = Math.floor(secPerChunk * bytesPerSec / blockAlign) * blockAlign;
+      const chunks = [];
+
+      for (let off = 0; off < dataSize; off += chunkBytes) {
+        const len = Math.min(chunkBytes, dataSize - off);
+        const hdr = new ArrayBuffer(44);
+        const hv = new DataView(hdr);
+        const writeS = (o, s) => { for (let i = 0; i < s.length; i++) hv.setUint8(o + i, s.charCodeAt(i)); };
+        writeS(0, 'RIFF');
+        hv.setUint32(4, 36 + len, true);
+        writeS(8, 'WAVE');
+        writeS(12, 'fmt ');
+        hv.setUint32(16, 16, true);
+        hv.setUint16(20, 1, true);
+        hv.setUint16(22, numChannels, true);
+        hv.setUint32(24, sampleRate, true);
+        hv.setUint32(28, bytesPerSec, true);
+        hv.setUint16(32, blockAlign, true);
+        hv.setUint16(34, bitsPerSample, true);
+        writeS(36, 'data');
+        hv.setUint32(40, len, true);
+        const wavSlice = new Blob([hdr, item.blob.slice(dataOffset + off, dataOffset + off + len)], { type: 'audio/wav' });
+        const startSec = Math.floor(off / bytesPerSec);
+        const endSec = Math.floor((off + len) / bytesPerSec);
+        chunks.push({
+          blob: wavSlice,
+          mimeType: 'audio/wav',
+          size: wavSlice.size,
+          offsetSec: startSec,
+          name: `${item.name} (${formatTimer(startSec)}–${formatTimer(endSec)})`
+        });
+      }
+      return chunks;
+    }
+
+    async function sliceStreamableAudioZeroRam(item, cleanMime, totalDurationSec) {
+      const chunkBytes = 3.2 * 1024 * 1024;
+      const totalSize = item.blob.size;
+      const chunks = [];
+      let idx = 0;
+      for (let off = 0; off < totalSize; off += chunkBytes) {
+        const end = Math.min(totalSize, off + chunkBytes);
+        const sliceBlob = item.blob.slice(off, end, cleanMime);
+        const startSec = totalDurationSec > 0 ? Math.floor((off / totalSize) * totalDurationSec) : idx * 240;
+        const endSec = totalDurationSec > 0 ? Math.floor((end / totalSize) * totalDurationSec) : (idx + 1) * 240;
+        chunks.push({
+          blob: sliceBlob,
+          mimeType: cleanMime,
+          size: sliceBlob.size,
+          offsetSec: startSec,
+          name: `${item.name} (${formatTimer(startSec)}–${formatTimer(endSec)})`
+        });
+        idx++;
+      }
+      return chunks;
+    }
+
     async function decodeAndSplitAudioItem(item, chunkSeconds = 150) {
+      const lowerName = String(item.name || '').toLowerCase();
+      const cleanMime = String(item.mimeType || '').split(';')[0].trim().toLowerCase();
+      const durationSec = await probeAudioDuration(item.blob);
+
+      // 1. ZERO-RAM FAST PATH for .wav (supports 5+ hours on iPhone without decoding!)
+      if (lowerName.endsWith('.wav') || cleanMime === 'audio/wav' || cleanMime === 'audio/x-wav') {
+        const wavChunks = await sliceWavZeroRam(item, chunkSeconds);
+        if (wavChunks && wavChunks.length > 0) return wavChunks;
+      }
+
+      // 2. ZERO-RAM FAST PATH for .mp3 / .aac (supports 5–10+ hours on iPhone without decoding!)
+      if (lowerName.endsWith('.mp3') || cleanMime === 'audio/mpeg' || cleanMime === 'audio/mp3' || lowerName.endsWith('.aac') || cleanMime === 'audio/aac') {
+        const targetMime = (lowerName.endsWith('.aac') || cleanMime === 'audio/aac') ? 'audio/aac' : 'audio/mpeg';
+        return await sliceStreamableAudioZeroRam(item, targetMime, durationSec);
+      }
+
+      // 3. SAFETY GUARD before decodeAudioData for container formats (.m4a / .mp4 / .webm / .ogg)
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const maxSafeDuration = isIOS ? 4500 : 9000;
+      const maxSafeBytes = isIOS ? 42 * 1024 * 1024 : 110 * 1024 * 1024;
+      if ((durationSec > maxSafeDuration) || (item.blob.size > maxSafeBytes)) {
+        const durLabel = durationSec > 0 ? `約 ${Math.round(durationSec / 60)} 分鐘` : `${formatBytes(item.blob.size)}`;
+        throw new Error(
+          `此 ${lowerName.endsWith('.m4a') ? '.m4a' : '容器格式'} 音檔過長（${durLabel}），為免瀏覽器記憶體爆滿強制閃退（「重複發生問題」），已自動攔截解碼。\n` +
+          `✅ 解決方法（二選一即可分析 5 小時長錄音）：\n` +
+          `1. 轉存為 .mp3 格式再上載 —— MeetFlow AI 已支援 .mp3 / .wav「零記憶體直接切片」，就算 5–10 小時喺 iPhone 上載都唔會 Crash！\n` +
+          `2. 或將 .m4a 每 45–60 分鐘切成幾段，一次過多選上載，系統會自動合併成同一份雙層完整會議紀錄。`
+        );
+      }
+
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) {
         throw new Error('此瀏覽器不支援音檔自動解碼壓縮');
@@ -2981,8 +3129,9 @@
       try {
         decoded = await ctx.decodeAudioData(arrayBuf);
       } catch (e) {
-        throw new Error(`解碼音檔失敗（檔案過大或格式不支援，建議先將超長錄音分拆成 20–30 分鐘一段）：${e.message}`);
+        throw new Error(`解碼音檔失敗（檔案過大或格式不支援，建議轉成 .mp3 或分拆成 45–60 分鐘一段再多選上載）：${e.message}`);
       } finally {
+        arrayBuf = null;
         try { await ctx.close(); } catch (e) {}
       }
 
@@ -3006,7 +3155,7 @@
           name: `${item.name} (${formatTimer(startSec)}–${formatTimer(endSec)})`
         });
       }
-      decoded = null; // Release RAM immediately for iPhone Safari
+      decoded = null;
       return chunks;
     }
 
@@ -4076,13 +4225,16 @@ ${contextText}`;
         showToast('請先喺右上角設定免費 Gemini API Key 再擴充詳盡版', true);
         return;
       }
-      const btn = document.getElementById('expandDetailedBtn');
-      const origHtml = btn ? btn.innerHTML : '';
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>AI 深度重寫詳盡版中...</span>';
+      const btns = [document.getElementById('expandDetailedTopBtn'), document.getElementById('expandDetailedBtn')].filter(Boolean);
+      const origHtmls = btns.map(b => b.innerHTML);
+      const setBtnsText = (txt) => {
+        btns.forEach(b => {
+          b.disabled = true;
+          b.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>${escapeHtml(txt)}</span>`;
+        });
         safeLucideIcons();
-      }
+      };
+      setBtnsText('AI 深度重寫詳盡版中...');
       try {
         const spMap = m.speakerNames || {};
         const fullTranscriptText = turns.map(t => `${spMap[t.speaker] || t.speaker} (${t.time || ''}): ${t.text}`).join('\n');
@@ -4105,10 +4257,7 @@ JSON 格式：
           { text: expandPrompt },
           { text: `會議標題：${m.title}\n\n完整逐字對話：\n${fullTranscriptText}` }
         ], '擴充詳盡完整版會議紀錄', (msg) => {
-          if (btn) {
-            btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>${escapeHtml(msg)}</span>`;
-            safeLucideIcons();
-          }
+          setBtnsText(msg);
         });
 
         if (res?.summary) m.summary = String(res.summary);
@@ -4125,11 +4274,11 @@ JSON 格式：
       } catch (err) {
         showToast('擴充詳盡版失敗：' + (err.message || '請稍後再試'), true);
       } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = origHtml;
-          safeLucideIcons();
-        }
+        btns.forEach((b, i) => {
+          b.disabled = false;
+          b.innerHTML = origHtmls[i];
+        });
+        safeLucideIcons();
       }
     }
 
@@ -4280,7 +4429,7 @@ JSON 格式：
         document.getElementById('analyzeErrorBox').classList.add('hidden');
         files.forEach(file => {
           const mime = normalizeAudioMimeType(file);
-          addAudioToQueue(file, file.name, mime);
+          addAudioToQueue(file, file.name, mime, true);
         });
         e.target.value = '';
         showToast(`已加入 ${files.length} 個音檔（目前共 ${audioQueue.length} 段），可繼續加入或按「AI 分析」`);
@@ -4452,6 +4601,8 @@ JSON 格式：
       document.getElementById('exportPdfBtn').addEventListener('click', exportMeetingAsPdf);
       const expandBtn = document.getElementById('expandDetailedBtn');
       if (expandBtn) expandBtn.addEventListener('click', expandMeetingToDetailed);
+      const expandTopBtn = document.getElementById('expandDetailedTopBtn');
+      if (expandTopBtn) expandTopBtn.addEventListener('click', expandMeetingToDetailed);
       document.getElementById('exportImageBtn').addEventListener('click', exportMeetingAsImage);
       const closeImgModal = () => {
         const m = document.getElementById('imageExportModal');
