@@ -71,6 +71,11 @@
         <i data-lucide="mic" class="w-3.5 h-3.5"></i>
         <span>新錄音</span>
       </button>
+      <button id="importPdfTopBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold transition" title="匯入外部會議紀錄 PDF 並自動整合存入 App">
+        <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+        <span>匯入 PDF</span>
+      </button>
+      <input id="importPdfInput" type="file" accept=".pdf,application/pdf" class="hidden" />
       <button id="cloudSyncBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-teal-200 bg-teal-50/70 hover:bg-teal-100/70 text-teal-800 text-xs font-medium transition" title="雲端儲存與跨裝置同步">
         <svg id="cloudStatusIcon" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5 text-teal-600 shrink-0"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
         <span id="cloudStatusBadge" class="hidden sm:inline">雲端同步</span>
@@ -273,6 +278,10 @@
                   <span>上載音檔 (可多選)</span>
                   <input id="audioUploadInput" type="file" multiple accept=".m4a,.mp3,.wav,.aac,.ogg,.flac,.webm,.mp4,.3gp,.amr,audio/*,video/mp4,video/webm" class="hidden" />
                 </label>
+                <button id="importPdfStudioBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50/90 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-semibold cursor-pointer shadow-2xs transition" title="直接匯入外部會議紀錄 PDF 整合入本 App">
+                  <i data-lucide="file-up" class="w-3.5 h-3.5 text-indigo-600"></i>
+                  <span>匯入 PDF 紀錄</span>
+                </button>
               </div>
             </div>
 
@@ -519,7 +528,7 @@
               <i data-lucide="file-check-2" class="w-4 h-4 text-sky-600"></i>
               <span>會議核心摘要 (Executive Summary)</span>
             </h3>
-            <p id="detailSummaryText" class="text-sm text-slate-700 leading-relaxed"></p>
+            <p id="detailSummaryText" class="text-sm text-slate-700 leading-relaxed whitespace-pre-line"></p>
           </div>
 
           <div class="bg-white rounded-2xl border border-rose-200/80 p-5 shadow-xs">
@@ -865,6 +874,18 @@
     </div>
   </div>
 
+  <!-- PDF Import Progress Overlay -->
+  <div id="pdfImportModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-indigo-100 shadow-xl max-w-sm w-full p-6 text-center space-y-3">
+      <div class="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center mx-auto text-indigo-600">
+        <i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>
+      </div>
+      <h3 class="text-sm font-bold text-slate-900">正在匯入並整合外部會議紀錄 PDF</h3>
+      <p id="pdfImportStatusText" class="text-xs text-slate-600 leading-relaxed">AI 正在閱讀 PDF 並整理成重點優先雙層會議紀錄...</p>
+      <p class="text-[11px] text-slate-400">完成後會自動存入側邊欄，支援打包項目、雲端同步及 AI 追問</p>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg transition-all">
     <i data-lucide="check-circle" class="w-4 h-4 text-teal-400"></i>
@@ -892,6 +913,7 @@
       'file-check-2': '<path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m3 15 2 2 4-4"/>',
       'file-down': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/>',
       'file-text': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+      'file-up': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/>',
       'folder-plus': '<path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
       'image': '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
       'key-round': '<path d="M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
@@ -3242,13 +3264,13 @@
 
 請嚴格按照真實音訊／轉寫內容整理成一份【正式會議紀錄】，必須清楚區分「會上人類真實講過嘅內容」同「你（AI Gemini）額外補充嘅建議」，嚴禁混淆，並以純 JSON 格式回覆（唔好加 markdown code block）：
 1. 忠實轉寫廣東話口語與夾雜英文名詞，生成按時間順序嘅 transcript（包含 speaker、time、text）、準確統計 speakerCount 及 speakerNames 對應表。
-2. **【第一部分：高度摘要標準版】** 撰寫精準凝練嘅高管核心摘要 summary（3 至 5 句概括會議背景、最核心結論與關鍵決策，方便 30 秒速讀）。
-3. **【第二部分：詳盡完整版會議紀錄】** 整理成詳盡無遺漏嘅「議題紀要」discussionTopics。**嚴禁為求簡短而過度濃縮或合併刪走討論過嘅細項！** 請按真實會議進程逐一拆出所有獨立議題（短會議約 2–4 個；30 至 60 分鐘長會議必須按實際資訊量完整展開至 6–15 個獨立議題）。每個議題嘅 content 必須係詳盡、具體、有深度嘅多段落正式紀錄，完整交代：（a）討論背景與起因、（b）各方觀點、提問、反駁與考量（標註對應發言人）、（c）對話提及過嘅所有具體數字、金額、日期、時間、人名、產品／方案名稱及限制條件、（d）最終結論或未決事項。
-4. 列出會上討論搵到嘅問題 problems。
+2. **【第一部分：Key-Point 重點優先摘要】** 撰寫極易掃讀嘅 summary：**先用 2 句交代會議主題與總體結果，換行後列出 5 至 8 點精簡 Key Points（每點以「• 主題：核心決定＋關鍵數字／負責人」格式，每點 1–2 行，絕不寫長篇大論）**，讓忙碌同事 1 分鐘睇完。
+3. **【第二部分：精簡點列議題紀要】** 整理成 discussionTopics，按會議進程逐一拆出所有實質議題（短會議 2–4 個；長會議按資訊量拆出 6–15 個，唔好漏細節）。**每個議題嘅 content 改用 2–4 點精簡點列（• 現況／問題、• 關鍵數據與觀點、• 最終決定）呈現，拒絕密密麻麻長段落**，同時完整保留所有具體數字、金額、日期、人名、分店、系統／產品名稱及結論。
+4. 列出會上討論搵到嘅問題 problems（精簡點列）。
 5. **嚴格分開兩類建議**：
-   - humanSolutions：只寫「會上人類實質親口講過或達成共識嘅方案／建議」（如果會上無提出，可留空陣列）。
-   - aiSolutions：只寫「你（AI Gemini）根據對話內容額外延伸分析、提醒風險或補充嘅實用建議」。
-6. 列出跟進事項 actions，每項標註 source 為 "human"（會上親口決定）或 "ai"（AI 延伸建議）。
+   - humanSolutions：只寫「會上人類實質親口講過或達成共識嘅方案／決定」（精簡點列；如無可留空）。
+   - aiSolutions：只寫「你（AI Gemini）額外補充嘅 2–3 點風險提醒或延伸建議」。
+6. 列出跟進事項 actions（每項建議用「[P0/P1/P2] 負責人｜具體跟進行動（時限）」格式，清晰易追蹤），並標註 source 為 "human"（會上親口決定）或 "ai"（AI 延伸建議）。
 7. 建議簡短標題 suggestedTitle 同 2-3 個標籤 suggestedTags。
 
 JSON 格式如下：
@@ -3371,7 +3393,7 @@ ${rawText ? `專有名詞參考：${rawText}` : ''}
       const synthPromptNoTranscript = finalJsonSchemaPrompt.replace(
         '"transcript": [{"speaker": "Speaker 1", "time": "00:05", "text": "..."}]',
         '"transcript": []'
-      ) + '\n重要：唔需要喺 JSON 重複輸出 transcript（請留空陣列 []），系統會自動附加完整逐字稿。請特別用心做好「雙層結構」：第一層 summary 保持高度凝練（3-5句）；第二層 discussionTopics 必須極度詳盡完整，逐一涵蓋全部 ${allChunks.length} 段錄音討論過嘅每一個議題、各方觀點、具體數字、金額、日期、案例與結論，絕不可因長錄音而過度壓縮省略細節！';
+      ) + '\n重要：唔需要喺 JSON 重複輸出 transcript（請留空陣列 []），系統會自動附加完整逐字稿。請特別用心做好「Key-Point 重點優先雙層結構」：第一層 summary 用 2 句總覽＋5–8 點精簡 Key Points；第二層 discussionTopics 逐一涵蓋全部 ${allChunks.length} 段錄音嘅所有議題，並以「2–4 點精簡點列（現況／關鍵數據／決定）」清晰表達，完整保留所有數字、金額、日期、人名同決定，拒絕冗長大段文字！';
 
       const synthResult = await runGeminiWithFallback([
         { text: synthPromptNoTranscript },
@@ -4239,8 +4261,8 @@ ${contextText}`;
         const spMap = m.speakerNames || {};
         const fullTranscriptText = turns.map(t => `${spMap[t.speaker] || t.speaker} (${t.time || ''}): ${t.text}`).join('\n');
         const expandPrompt = `你係專業香港廣東話會議紀錄整理 AI。請閱讀以下完整會議逐字對話（共 ${turns.length} 句），重新整理成高質素嘅【雙層正式會議紀錄】，並只輸出純 JSON（唔好加 markdown code block）：
-1. summary（第一部分：高度摘要標準版）：用 3–5 句高度凝練嘅語言概括會議目的、核心結論與主要決策。
-2. discussionTopics（第二部分：詳盡完整版會議紀錄）：**嚴禁為求簡短而合併或省略任何細項！** 請按真實會議進程完整拆出所有獨立討論過嘅議題（若對話長，請充分展開至 6–15 個獨立議題）。每個議題嘅 content 必須係詳盡、具體、有深度嘅多段落正式紀錄，完整保留：（a）背景脈絡、（b）各方發言人嘅觀點、提問、反駁與考量、（c）所有提過嘅具體數字、金額、日期、時間、人名、機構／產品名稱與條件、（d）最終結論或未決事項。
+1. summary（第一部分：Key-Point 重點優先摘要）：先用 2 句總覽會議主題與結論，換行後列出 5–8 點精簡 Key Points（每點以「• 主題：核心決定＋關鍵數字／負責人」格式，1–2 行，方便 1 分鐘速讀）。
+2. discussionTopics（第二部分：按議題重點拆解）：完整涵蓋所有討論過嘅獨立議題（長會議拆出 6–15 個，絕不遺漏細節），但**每個議題改用 2–4 點精簡點列（• 現況／問題、• 關鍵數據與各方觀點、• 最終決定）**表達，完整保留所有金額、數字、日期、人名、分店與結論，避免長篇大論無人睇。
 3. problems、humanSolutions、aiSolutions 亦請按對話完整補充（嚴格區分真人講過同 AI 建議）。
 
 JSON 格式：
@@ -4279,6 +4301,131 @@ JSON 格式：
           b.innerHTML = origHtmls[i];
         });
         safeLucideIcons();
+      }
+    }
+
+    // ==================== IMPORT EXTERNAL MEETING PDF ====================
+    async function importExternalPdfMeeting(file) {
+      if (!file) return;
+      const lowerName = String(file.name || '').toLowerCase();
+      if (!lowerName.endsWith('.pdf') && file.type !== 'application/pdf') {
+        showToast('請選擇 .pdf 格式嘅會議紀錄檔案', true);
+        return;
+      }
+      const apiKey = (appState.apiKey || '').trim();
+      if (!apiKey) {
+        showToast('請先設定免費 Gemini API Key，即可自動解析外部會議紀錄 PDF！', true);
+        const sm = document.getElementById('settingsModal');
+        if (sm) { sm.classList.remove('hidden'); sm.classList.add('flex'); }
+        return;
+      }
+      if (file.size > 18 * 1024 * 1024) {
+        showToast(`此 PDF 檔案較大（${formatBytes(file.size)}），瀏覽器直傳上限約 18 MB，建議先壓縮 PDF 後再匯入`, true);
+        return;
+      }
+
+      const modal = document.getElementById('pdfImportModal');
+      const statusEl = document.getElementById('pdfImportStatusText');
+      const setStatus = (msg) => {
+        if (statusEl) statusEl.textContent = msg;
+      };
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); safeLucideIcons(); }
+      setStatus(`正在讀取「${file.name}」（${formatBytes(file.size)}）...`);
+      acquireWakeLock();
+
+      try {
+        const b64 = await blobToBase64(file);
+        setStatus('正在用免費 Gemini 模型解析整份 PDF 並整理重點結構...');
+        const pdfPrompt = `你係專業香港廣東話會議紀錄整理 AI。用戶現正將一份【外部會議紀錄 PDF】匯入 MeetFlow AI 進行整合與管理。
+請完整閱讀整份 PDF（包含所有頁面、表格與重點），忠實提取內容並以「Key-Point 重點優先、拒絕長篇大論」格式轉換成純 JSON（唔好加 markdown code block）：
+1. suggestedTitle：提取原文件嘅會議標題（如無則按內容命名）。
+2. meetingDate：若文件內有會議日期，請用 "YYYY-MM-DD HH:MM" 或 "YYYY-MM-DD" 格式填寫；無則留空字串 ""。
+3. category：從 ["團隊會議", "客戶／病人跟進", "個人語音備忘", "醫療／臨床討論", "供應商／合作洽談", "策略規劃"] 揀最貼切一項。
+4. speakerCount 與 speakerNames：若 PDF 有列明參與者／角色請提取，否則合理估計（例：{"Speaker 1": "管理層", "Speaker 2": "分店主管"}）。
+5. summary（第一部分：Key-Point 重點優先摘要）：先用 2 句交代會議總覽，換行後列出 5–8 點精簡 Key Points（格式：「• 主題：核心決定＋關鍵數字／負責人」，每點 1–2 行）。
+6. discussionTopics（第二部分：按議題點列整理）：完整保留 PDF 內所有實質議題與數據，每個議題嘅 content 用 2–4 點精簡點列（• 現況／重點、• 關鍵數據／細節、• 結論），切勿遺漏重要金額、日期、人名或分店名稱。
+7. problems：列出文件中提及嘅問題／痛點（精簡點列）。
+8. humanSolutions：列出文件中已拍板或真人提出嘅決定與方案（精簡點列）。
+9. aiSolutions：保留文件中標註為 AI 建議嘅項目；如文件原本無 AI 建議，可按內容補充 2–3 點實用風險提醒。
+10. actions：提取所有跟進事項，每項建議用「[P0/P1/P2] 負責人｜具體跟進行動（時限）」格式，並標註 source 為 "human" 或 "ai"。
+11. suggestedTags：提供 2–4 個精準分類標籤（可含 "PDF匯入"）。
+
+JSON 格式：
+{
+  "suggestedTitle": "會議標題",
+  "meetingDate": "2026-12-14",
+  "category": "團隊會議",
+  "speakerCount": 2,
+  "speakerNames": {"Speaker 1": "管理層", "Speaker 2": "團隊代表"},
+  "summary": "2句總覽\\n• 重點1：...\\n• 重點2：...",
+  "discussionTopics": [
+    {"heading": "議題 1：標題", "content": "• 現況：...\\n• 決定：..."}
+  ],
+  "problems": ["問題1"],
+  "humanSolutions": ["方案1"],
+  "aiSolutions": ["AI 延伸建議1"],
+  "actions": [
+    {"text": "[P0] 負責人｜跟進行動（時限）", "source": "human"}
+  ],
+  "suggestedTags": ["PDF匯入", "重點紀錄"]
+}`;
+
+        const res = await runGeminiWithFallback([
+          { text: pdfPrompt },
+          { inlineData: { mimeType: 'application/pdf', data: b64 } }
+        ], `解析外部 PDF（${file.name}）`, (msg) => setStatus(msg));
+
+        const now = new Date();
+        const fallbackDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const rawDate = String(res?.meetingDate || '').trim();
+        const dateStr = rawDate ? (rawDate.length === 10 ? `${rawDate} 00:00` : rawDate) : fallbackDate;
+
+        const speakerNames = (res?.speakerNames && typeof res.speakerNames === 'object' && Object.keys(res.speakerNames).length)
+          ? { ...res.speakerNames }
+          : { 'Speaker 1': '與會者' };
+        const speakerCount = Number(res?.speakerCount) || Math.max(1, Object.keys(speakerNames).length);
+        const tags = Array.isArray(res?.suggestedTags) && res.suggestedTags.length ? [...res.suggestedTags] : ['PDF匯入'];
+        if (!tags.includes('PDF匯入')) tags.unshift('PDF匯入');
+
+        const newMeeting = {
+          id: 'mtg_' + Date.now(),
+          title: String(res?.suggestedTitle || file.name.replace(/\.pdf$/i, '') || '匯入的 PDF 會議紀錄').trim(),
+          date: dateStr,
+          updatedAt: now.toISOString(),
+          category: String(res?.category || '團隊會議'),
+          diarizationMode: speakerCount <= 1 ? 'solo' : (speakerCount === 2 ? 'duo' : 'multi'),
+          projectId: '',
+          importedFromPdf: file.name,
+          tags,
+          speakerCount,
+          speakerNames,
+          summary: String(res?.summary || '已從外部 PDF 匯入會議紀錄。'),
+          discussionTopics: Array.isArray(res?.discussionTopics) ? res.discussionTopics.filter(tp => tp && (tp.heading || tp.content)) : [],
+          problems: Array.isArray(res?.problems) ? res.problems : [],
+          humanSolutions: Array.isArray(res?.humanSolutions) ? res.humanSolutions : [],
+          aiSolutions: Array.isArray(res?.aiSolutions) ? res.aiSolutions : [],
+          actions: (Array.isArray(res?.actions) ? res.actions : []).map((t, idx) => ({
+            id: `act_${Date.now()}_${idx}`,
+            text: typeof t === 'string' ? t : String(t?.text || ''),
+            source: (typeof t === 'object' && t?.source === 'ai') ? 'ai' : 'human',
+            done: false
+          })).filter(a => a.text),
+          transcript: []
+        };
+
+        appState.data.meetings.unshift(newMeeting);
+        saveState();
+        appState.selectedMeetingId = newMeeting.id;
+        appState.detailTab = 'summary';
+        appState.activeSpeakerFilter = 'ALL';
+        showView('detail');
+        renderAll();
+        showToast(`✓ 已成功匯入「${newMeeting.title}」並整合至會議紀錄庫！`);
+      } catch (err) {
+        showToast('匯入 PDF 失敗：' + (err.message || '請稍後再試'), true);
+      } finally {
+        releaseWakeLock();
+        if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
       }
     }
 
@@ -4599,6 +4746,19 @@ JSON 格式：
       });
 
       document.getElementById('exportPdfBtn').addEventListener('click', exportMeetingAsPdf);
+      const importPdfInput = document.getElementById('importPdfInput');
+      const triggerPdfImport = () => { if (importPdfInput) importPdfInput.click(); };
+      const importPdfTopBtn = document.getElementById('importPdfTopBtn');
+      const importPdfStudioBtn = document.getElementById('importPdfStudioBtn');
+      if (importPdfTopBtn) importPdfTopBtn.addEventListener('click', triggerPdfImport);
+      if (importPdfStudioBtn) importPdfStudioBtn.addEventListener('click', triggerPdfImport);
+      if (importPdfInput) {
+        importPdfInput.addEventListener('change', async (e) => {
+          const f = e.target.files && e.target.files[0];
+          e.target.value = '';
+          if (f) await importExternalPdfMeeting(f);
+        });
+      }
       const expandBtn = document.getElementById('expandDetailedBtn');
       if (expandBtn) expandBtn.addEventListener('click', expandMeetingToDetailed);
       const expandTopBtn = document.getElementById('expandDetailedTopBtn');
